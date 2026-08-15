@@ -40,6 +40,33 @@
 //     floating affordances the retiring window carried (the pointer-speed tune
 //     button and the open-full shortcut) are `IconButton`s.
 //
+// Task 3 (14-02) extends the contract with SAFE-02's two silent regressions:
+//
+//  6. CR-2 / SAFE-02 SWAP CYCLE — raise, engage drag-lock FOR REAL, swap to the
+//     keyboard and swap back: exactly ONE `DragMsg(end, left)` crosses the
+//     reliable channel across the whole cycle, and the returning pad's
+//     drag-lock notifier reads `false`. It discriminates against two opposite
+//     defects that both look fine on the phone. Sending TWICE presses the PC's
+//     left button back down on the second release. Sending once but leaving the
+//     notifier set renders a "Drag locked" indicator over a button the PC does
+//     not hold — and that indicator exists precisely because the owner is
+//     looking at the LAPTOP, so a lying one is worse than none.
+//  7. SAFE-02 / D-14-14 GESTURE TIMING — lowering with the lock engaged records
+//     the single release BEFORE the 150ms lower has finished. It discriminates
+//     against relying on `TrackpadCore.dispose()`, which is what the unmount at
+//     animation end would give: correct in the end, 150ms late, and silently
+//     wrong the day a refactor keeps the content mounted.
+//  8. D-14-12 UNMOUNT — after the lower settles no `TrackpadCore` remains in
+//     the tree. This is the keep-awake half of the split; without it the pad
+//     holds the screen awake on every screen for the whole session.
+//  9. D-14-16 THE PRESENTER'S HOLD — with a hold already taken on the
+//     process-wide `keepAwake`, a full raise -> dismiss cycle returns the count
+//     to 1, NEVER to 0. It discriminates against the plausible "fix" for case 8
+//     — calling `keepAwake.release()` on dismiss while leaving `acquire()` in
+//     `initState`. That passes a naive "does the screen sleep after dismiss?"
+//     check and drops a running Presenter show's hold, so the phone sleeps
+//     mid-talk. Nothing about using the app normally reveals it.
+//
 // ── WHY CURSOR PARITY IS NOT RE-TESTED HERE ────────────────────────────────
 //
 // SURF-01 says cursor input on the raised surface behaves exactly as it does
@@ -74,7 +101,10 @@ import 'package:remote_control/shell/summon_scope.dart';
 import 'package:remote_control/shell/summon_surface.dart';
 import 'package:remote_control/theme/tokens.dart';
 import 'package:remote_control/trackpad/summon_trackpad.dart';
+import 'package:remote_control/trackpad/trackpad_core.dart';
+import 'package:remote_control/trackpad/tuning.dart';
 import 'package:remote_control/widgets/connection_header.dart';
+import 'package:remote_control/widgets/keep_awake.dart';
 
 import 'summon_test_harness.dart';
 
@@ -106,6 +136,47 @@ Future<void> raiseAndLand(WidgetTester t, Key icon) async {
   await t.pump(kSummonRaiseDuration);
   await t.pump(kTick);
 }
+
+/// Taps [icon] and lands the 200ms swap exactly.
+Future<void> swapAndLand(WidgetTester t, Key icon) async {
+  await t.tap(find.byKey(icon));
+  await t.pump();
+  await t.pump(kSummonSwapDuration);
+  await t.pump(kTick);
+}
+
+/// Engages drag-lock on the raised pad **for real** and returns with the finger
+/// lifted and the lock still held.
+///
+/// A real long-press, never a poke at the notifier: the flush guard reads
+/// `TrackpadDriver.dragLocked`, which only the classifier's long-press verdict
+/// sets. Setting `dragLock.value` by hand would leave the driver unlocked, the
+/// flush would correctly send nothing, and every case below would pass
+/// VACUOUSLY while asserting the opposite of what it claims.
+///
+/// The lock deliberately survives the lift — that is the entire reason SAFE-02
+/// exists. The assertion inside is a tripwire: if a later classifier change
+/// stops arming the lock, this fails loudly here instead of quietly hollowing
+/// out the CR-2 case downstream.
+Future<void> engageDragLock(WidgetTester t) async {
+  final centre = t.getRect(find.byKey(kSummonTrackpadPadKey)).center;
+  final gesture = await t.startGesture(centre);
+  await t.pump(const Duration(milliseconds: kLongPressMs + 50));
+  await gesture.up();
+  await t.pump(kLongPressDrain);
+
+  expect(
+    t.widget<TrackpadCore>(find.byType(TrackpadCore)).dragLock.value,
+    isTrue,
+    reason: 'the helper must leave a REAL drag-lock engaged — the flush guard '
+        'reads the driver, so a case built on an un-armed lock asserts nothing',
+  );
+}
+
+/// Every `DragMsg(action: end, button: left)` the surface has sent.
+Iterable<DragMsg> dragEndsOn(RecordingService service) => service.reliable
+    .whereType<DragMsg>()
+    .where((m) => m.action == 'end' && m.button == 'left');
 
 void main() {
   setUp(installSummonTestPlatforms);
@@ -363,6 +434,130 @@ void main() {
         reason: why,
       );
     });
+  });
+
+  testWidgets(
+      'CR-2/SAFE-02: raise -> drag-lock -> swap -> swap back sends exactly ONE '
+      'DragMsg(end, left) and the returning pad carries NO stale lock',
+      (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    await engageDragLock(t);
+
+    await swapAndLand(t, kSummonKeyboardIconKey); // trackpad leaves
+    await swapAndLand(t, kSummonTrackpadIconKey); // and comes back
+
+    expect(
+      dragEndsOn(service),
+      hasLength(1),
+      reason: 'ONE release across the whole cycle. Zero welds the PC\'s left '
+          'button down behind a surface that is no longer on screen; two '
+          'presses it back down on the second send. The dismiss seam and the '
+          'unmount both run on the swap, which is exactly why they must share '
+          'one idempotent flush rather than each own a send',
+    );
+    expect(
+      t.widget<TrackpadCore>(find.byType(TrackpadCore)).dragLock.value,
+      isFalse,
+      reason: 'THE OBSERVABLE DEFECT CR-2 NAMES: engage the lock, swap away, '
+          'swap back — and a fresh pad renders a "Drag locked" indicator over '
+          'a PC whose button was correctly released. The flush routes through '
+          'TrackpadDriver.reset() precisely so the indicator goes down with '
+          'the release; TrackpadDriver.dispose() fires no callbacks by design, '
+          'so a flush that skipped reset() would leave the pill lying to the '
+          'one person who is looking at the laptop instead of the phone',
+    );
+  });
+
+  testWidgets(
+      'SAFE-02/D-14-14 + D-14-12: the lower releases the lock AT THE GESTURE, '
+      'not 150ms later, and no TrackpadCore survives the lower', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    await engageDragLock(t);
+
+    await t.tap(find.byKey(kSummonTrackpadIconKey)); // lower starts
+    await t.pump();
+
+    expect(
+      dragEndsOn(service),
+      hasLength(1),
+      reason: 'ALREADY SENT, one frame after the tap and long before the 150ms '
+          'lower completes. This is D-14-14\'s timing half: the release rides '
+          'the dismiss SEAM, not the unmount. A build that leaned on '
+          'TrackpadCore.dispose() would still be holding the PC\'s left button '
+          'here, and would pass any assertion taken after the animation',
+    );
+
+    await t.pump(kSummonLowerDuration);
+    await t.pump(kTick);
+
+    expect(
+      dragEndsOn(service),
+      hasLength(1),
+      reason: 'and the unmount that follows does NOT send a second release — '
+          'dispose() shares the same idempotent flush',
+    );
+    expect(
+      find.byType(TrackpadCore),
+      findsNothing,
+      reason: 'D-14-12: the content UNMOUNTS at the lower\'s animation end. '
+          'Left mounted, this core keeps its process-wide keep-awake hold and '
+          'the phone\'s screen never sleeps again this session — a drain with '
+          'no symptom until the phone is hot',
+    );
+  });
+
+  testWidgets(
+      'D-14-16: a Presenter show\'s keep-awake hold SURVIVES a raise -> '
+      'dismiss cycle — the count returns to 1, never to 0', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    await pumpShell(t, nav: nav);
+
+    // Stand in for a Presenter show already running underneath. The harness
+    // installs NoopWakelock, so the singleton's platform calls are inert while
+    // its ref count is real. The tear-down is registered in the same breath so
+    // a failing expectation cannot leak a hold into the next test.
+    keepAwake.acquire();
+    addTearDown(keepAwake.release);
+    final baseline = keepAwake.activeCount;
+    expect(baseline, equals(1), reason: 'the Presenter is the only holder');
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    expect(
+      keepAwake.activeCount,
+      equals(2),
+      reason: 'the raised pad takes its OWN hold on top of the Presenter\'s — '
+          'ref-counted, so neither owns the other\'s',
+    );
+
+    await t.tap(find.byKey(kSummonTrackpadIconKey)); // lower
+    await t.pump();
+    await t.pump(kSummonLowerDuration);
+    await t.pump(kTick);
+
+    expect(
+      keepAwake.activeCount,
+      equals(1),
+      reason: 'THE REGRESSION THIS CASE EXISTS FOR, stated as 1 and never as '
+          '0: a "fix" that calls keepAwake.release() on dismiss while leaving '
+          'acquire() in initState releases a hold this core never took twice, '
+          'and the count lands on 0 — the Presenter show underneath loses the '
+          'hold keeping its screen alive, mid-talk. It passes a naive "does '
+          'the screen sleep after dismiss?" check and is invisible in every '
+          'other situation',
+    );
   });
 }
 
