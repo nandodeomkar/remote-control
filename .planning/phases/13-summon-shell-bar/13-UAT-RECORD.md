@@ -2,7 +2,7 @@
 phase: 13-summon-shell-bar
 plan: 10
 kind: uat-record
-status: partially-observed
+status: complete
 build: RemoteControl-v1.7.0.apk — the RELEASE build (AOT), not the debug APK this
   plan originally specified. Motion judgements below are therefore against the
   build the owner actually runs, which is the stricter and more relevant surface.
@@ -246,11 +246,47 @@ bar on the pairing sheet.
 2. Open **Power** and trigger the restart (or shutdown) confirm. Confirm the bar does
    not cover the dialog's buttons.
 
-- Observation (Browser — tabs segment, scrolled to the end):
-- Observation (Browser — bookmarks segment, scrolled to the end):
-- Observation (power confirm dialog vs the bar):
+**Evidence: a 103s screen recording from the owner's device, 2026-08-15, on the v1.7.0
+release build.** These are read off frames, not off a verbal report — see the note below on
+why that distinction mattered here.
 
-**Status:** ⬜ not yet observed
+- Observation (Browser — tabs segment, scrolled to the end): **PASS.** The tab list renders
+  above the pinned macro grid; the segment bar, list and footer are all clear of the bar.
+  (Only one tab was open, so the *scrolled* case is carried by the bookmarks segment below.)
+- Observation (Browser — bookmarks segment, scrolled to the end): **PASS, and this is the
+  strong one.** At ~0:95 the list is scrolled to its very end: last row `n.eko`, then the
+  "Long-press a bookmark or empty folder to delete it." hint, then the **complete 7-action
+  macro grid** — Back · Forward · New tab · Close tab · Refresh · Zoom out · Zoom in — all
+  fully drawn, then the summon bar in its own strip below. Nothing clipped, nothing stranded.
+  BAR-05's `SafeArea`-consumes-the-injected-padding mechanism works on a real device.
+- Observation (power confirm dialog vs the bar): **PASS.** The "Restart PC?" double-confirm
+  renders centred with **Cancel** and **Restart** well clear of the bar. **T-13-03 is
+  discharged with evidence** rather than left as an assertion.
+
+**Status:** ✅ observed — PASS on all three.
+
+> **A CORRECTION WORTH RECORDING, because the failure mode is the interesting part.**
+> The owner's first verbal report was *"the browser control buttons exist at the bottom so
+> an unraised bar covers those buttons"* — which reads as a BAR-05 defect. It is not one.
+> What the recording shows is the **raised surface** covering the macro grid, which is an
+> overlay behaving exactly as SUM-01 specifies. With nothing raised, the bar and the macro
+> grid are cleanly stacked.
+>
+> The lesson is not about the owner. It is that "the bar covers X" and "the raised surface
+> covers X" are indistinguishable in prose and obvious in a frame, and this record exists to
+> hold facts. **Do not accept a prose verdict on an occlusion question again — ask for a
+> frame.**
+>
+> **OQ-3 confirmed as a free rider.** In every frame with a surface raised, the bar remains
+> fully visible below it with both glyphs intact. The surface's bottom edge rests on the
+> bar's top edge and the bar is never occluded — vertical stacking, not z-order, exactly as
+> OQ-3 specifies. Phases 14 and 15 build on this geometry.
+>
+> **Consequence for Phases 14 and 15, noted not fixed.** On the Browser screen a raised
+> surface hides that screen's own controls, because the macro grid is a pinned footer in the
+> same region the surface occupies. That is inherent to raising a surface in place and is
+> not a defect. It is recorded here so the next phase reads it as a known property rather
+> than discovering it as a surprise.
 
 ---
 
@@ -274,5 +310,46 @@ bar on the pairing sheet.
 > as a finding with its reason and surfaced for the next planning pass — it is not
 > absorbed into this plan.
 
-- Constants changed:
-- Findings deferred:
+## Constants changed: **NONE.**
+
+All six items passed at their shipped values and the owner requested no tuning on any of
+them. `summon_geometry.dart` is byte-unchanged by this plan.
+
+| Constant | Value | Verdict |
+|---|---|---|
+| `kSummonRaiseDuration` | 200ms | stands — "raises nicely" |
+| `kSummonLowerDuration` | 150ms | stands — "lowers nicely" |
+| swap (one 200ms motion) | 200ms | stands — "swaps nicely" |
+| `kSummonTrackpadHeight` | 280 → **231**dp of pad | stands — beats the bubble's 234 despite being 3dp smaller |
+| `kSummonKeyboardHeight` | 432 → 383dp of content | stands — "looks good", not too tall |
+| resting connected tint | `kText` (CR-1) | stands — grey/white/blue all distinct |
+
+**This is a real result, not an absent one.** Six constants were declared tunable, shipped at
+values chosen from arithmetic rather than from a device, and every one survived contact with
+the hardware. The judgement was made on the **v1.7.0/v1.7.1 release build** (AOT), a stricter
+surface than the debug APK this plan originally specified.
+
+## Findings deferred
+
+1. **In-app route peeking has never existed in this app — filed as a deferred IDEA, not as
+   work.** D-13-01 measured rather than enabled predictive back, and the hardware baseline
+   (item 5) confirms it: back from the hub closes the app with no peek the owner could
+   notice. Nothing regressed, because there was never anything there to regress. Enabling it
+   properly means `enableOnBackInvokedCallback` in the manifest plus a `pageTransitionsTheme`,
+   and it is evaluated against the item-5 baseline and nothing else. **Evidence is recorded
+   above so this is not re-litigated from scratch.**
+
+2. **No test asserts that any screen's pinned bottom content clears the bar. COVERAGE GAP —
+   the only thing covering it was item 6, and item 6 covered it by eye.** The geometry suite
+   pins the inset arithmetic across five driven viewports, and `push_sites_guard_test.dart`
+   pins the route guard, but nothing pins "the Browser macro grid sits above the bar". The
+   mechanism is `SafeArea` consuming the `+kSummonBarHeight` `padding.bottom` injected at
+   `summon_shell.dart:388-395` — which means **any screen that pins content to the bottom
+   without a `SafeArea` would silently fail BAR-05, with no test to catch it.** Browser is
+   the app's only pinned-footer screen today, so the exposure is one screen; the risk is the
+   next one. Recommend a widget test at a real viewport asserting the footer's bottom edge is
+   above the bar's top edge. Not absorbed here: this plan's remit is observations, and a new
+   test file is not a one-constant change.
+
+3. **A prose verdict cannot answer an occlusion question.** See the correction under item 6.
+   Future UAT items that ask "does X cover Y" should ask for a frame, not a sentence.
