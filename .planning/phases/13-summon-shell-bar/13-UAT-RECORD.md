@@ -161,10 +161,20 @@ change if it reads wrong on hardware.
 
 **What to answer.** Do they read as normal light text, or as dimmed/muted? Yes or no.
 
-- Observation (yes = reads as light text / no = reads muted):
-- Tuning requested (revert to `kMuted`, or "none"):
+- Observation (yes = reads as light text / no = reads muted): **YES.** Owner ran the full
+  three-way comparison and reported it exactly: "grey when disconnected, white when
+  connected, blue when raised."
+- Tuning requested (revert to `kMuted`, or "none"): **none** — `kText` stays.
 
-**Status:** ⬜ not yet observed
+**Status:** ✅ observed — no tuning.
+
+> **CR-1 IS CONFIRMED, and so is the decision it reinterpreted.** D-13-11's literal
+> "stays `kMuted`" and D-13-13's "when disconnected, both icons render `kMuted`" could not
+> both hold; CR-1 resolved connected-resting as `kText` and that reading is now validated on
+> hardware. All three of the four tint states that are visually distinguishable were
+> confirmed distinct in one pass — the fourth (keyboard icon blocked by local field focus)
+> is covered by the widget suite, not by eye. **Phase 17 builds its bar-identity styling on
+> this resting tone**; it is a verified base, not an inherited guess.
 
 ---
 
@@ -189,19 +199,31 @@ the baseline that SC3 is later measured against. There is no wrong answer here.*
 
 Attach a screen recording if it is easier than describing it.
 
-- Observation (nothing raised — the baseline): **OUTSTANDING.** The owner reported route
-  behaviour — "back from a hub tile goes to the hub" — which confirms SUM-04's *logic*
-  but is not this slot. This slot wants what the **system compositor** draws during a
-  back gesture **from the hub root** with nothing raised: whether the app window peeks
-  or scales away toward home, or whether there is no animation at all.
-- Observation (surface raised — what the surface does during the gesture): **confirmed
-  functionally** — a back gesture from a raised surface lowers the surface and the app
-  stays (SUM-04 holds, and the guard fires on the route that raised it). What the raised
-  surface *looks like* mid-gesture, while the compositor scales the window, is still open.
+- Observation (nothing raised — the baseline): **"Back from hub closes the app."** The app
+  exits. The owner described no peek, no scale and no window animation, having been asked
+  directly about all three.
+- Observation (surface raised — what the surface does during the gesture): **"Back from
+  raised surface lowers the surface."** The surface lowers and the app stays — SUM-04 holds,
+  and the guard fires on the route that raised it. Reported across two separate sessions,
+  consistently.
 - Video / screen recording attached (path or "none"): none
 
-**Status:** 🟡 half observed — the dismiss behaviour is confirmed; the compositor
-baseline SC3 is measured against is not yet recorded. **Still a BASELINE, not a pass.**
+**Status:** ✅ recorded — **as a BASELINE, not a pass.** There was no wrong answer here.
+
+> **THE BASELINE, STATED PLAINLY FOR WHOEVER MEASURES SC3 AGAINST IT.** As of 2026-08-15,
+> on the owner's device, on the v1.7.0 release build: a back gesture from the hub with
+> nothing raised **closes the app outright, with no predictive-back peek observed**. That is
+> the expected consequence of D-13-01 — this phase deliberately enabled nothing: no
+> `enableOnBackInvokedCallback` in the manifest, no `pageTransitionsTheme`. `SummonBackGuard`
+> did not change it, which is exactly what D-13-01 required.
+>
+> **Known limit of this record, stated rather than papered over.** The owner reported the
+> *outcome* ("closes the app") and did not describe the compositor's animation in its own
+> terms, so this baseline is safely read as "no peek was noticeable to the owner in ordinary
+> use" — NOT as a frame-level assertion that the OS drew nothing. Any future comparison
+> should be made on the same footing: does it now *noticeably* peek, where before it did not?
+> Do not treat this line as evidence about what the compositor did internally. The deferred
+> idea "enable in-app predictive back properly" is evaluated against this and nothing more.
 
 ---
 
