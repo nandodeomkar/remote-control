@@ -151,7 +151,16 @@ class _SummonSurfaceState extends State<SummonSurface> {
             padding: const EdgeInsets.only(top: kSummonHairline),
             child: Column(
               children: [
-                const SummonHandle(),
+                // The notifier passes ACROSS to the band (which READS it for
+                // the pill) as well as DOWN to the content (which DRIVES it) —
+                // one source, two readers. Null for every other kind: the
+                // keyboard has no drag-lock concept, and that is how Phase 15
+                // gets a pill-free band without a second band widget.
+                SummonHandle(
+                  dragLock: widget.kind == SummonSurfaceKind.trackpad
+                      ? _dragLock
+                      : null,
+                ),
                 // The one branch. The trackpad's content is a SIBLING below
                 // the band, never an ancestor of it — the pad's raw `Listener`
                 // must never sit under a gesture recognizer (SUM-06).

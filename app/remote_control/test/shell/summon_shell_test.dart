@@ -228,6 +228,35 @@ final BookmarksSnapshot _bmTree = BookmarksSnapshot(
   ],
 );
 
+/// The surface's content region — the `Expanded` **below** the handle band.
+///
+/// Anchored by EXCLUDING the band rather than by index. Since 14-03 the band's
+/// own `Row` holds two `Expanded` dead-width siblings — they are what pin the
+/// 48x48 dismiss target immovable, because an `Expanded` sizes from its
+/// constraints rather than from its child (14-UI-SPEC § Geometry → The handle
+/// band, rule 1) — so a bare `find.byType(Expanded)` under the surface now
+/// matches three widgets and `.first` is the band's LEFT dead width, not the
+/// content box. An index-based fix would silently re-break the day either
+/// subtree gains a flexible child; this one keeps meaning "the content region".
+Finder _contentRegionOf(Finder surface) => find.descendant(
+      of: surface,
+      matching: find.byElementPredicate(
+        (e) => e.widget is Expanded && !_insideHandleBand(e),
+      ),
+    );
+
+bool _insideHandleBand(Element e) {
+  var inside = false;
+  e.visitAncestorElements((ancestor) {
+    if (ancestor.widget.key == kSummonHandleKey) {
+      inside = true;
+      return false;
+    }
+    return true;
+  });
+  return inside;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -499,9 +528,7 @@ void main() {
     // The content box Phases 14 and 15 inherit, measured on the rendered tree
     // rather than trusted from the arithmetic — this is the join between
     // `summonSurfaceContentHeight` and what is actually laid out.
-    final content = t.getRect(
-      find.descendant(of: surface, matching: find.byType(Expanded)).first,
-    );
+    final content = t.getRect(_contentRegionOf(surface).first);
     expect(
       content.height,
       closeTo(
@@ -540,7 +567,7 @@ void main() {
           'order to be deleted, and this half is what catches it',
     );
     expect(
-      find.descendant(of: surface, matching: find.byType(Expanded)),
+      _contentRegionOf(surface),
       findsOneWidget,
       reason: 'one expanded region, still holding nothing. The trackpad half '
           'below asserts the opposite for its own kind',

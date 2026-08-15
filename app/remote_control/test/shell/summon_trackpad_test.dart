@@ -654,7 +654,7 @@ void main() {
     final data = node.getSemanticsData();
 
     expect(
-      data.hasFlag(SemanticsFlag.isButton),
+      data.flagsCollection.isButton,
       isTrue,
       reason: 'D-14-10: TalkBack announces "Dismiss, BUTTON" — the role is '
           'what tells a linear sweep this box is actionable at all. A labelled '
@@ -677,8 +677,12 @@ void main() {
           'nodes merged',
     );
 
-    t.binding.pipelineOwner.semanticsOwner!
-        .performAction(node.id, SemanticsAction.tap);
+    // Fired through the node's own `SemanticsOwner` — the same call
+    // `SemanticsController.performAction` makes (flutter_test
+    // controller.dart:409) — rather than through `binding.pipelineOwner`,
+    // which is deprecated, or through the semantics finder API, which cannot
+    // address a node by widget `Key`.
+    node.owner!.performAction(node.id, SemanticsAction.tap);
     await t.pump();
 
     expect(
