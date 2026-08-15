@@ -339,17 +339,25 @@ surface than the debug APK this plan originally specified.
    and it is evaluated against the item-5 baseline and nothing else. **Evidence is recorded
    above so this is not re-litigated from scratch.**
 
-2. **No test asserts that any screen's pinned bottom content clears the bar. COVERAGE GAP —
-   the only thing covering it was item 6, and item 6 covered it by eye.** The geometry suite
-   pins the inset arithmetic across five driven viewports, and `push_sites_guard_test.dart`
-   pins the route guard, but nothing pins "the Browser macro grid sits above the bar". The
-   mechanism is `SafeArea` consuming the `+kSummonBarHeight` `padding.bottom` injected at
-   `summon_shell.dart:388-395` — which means **any screen that pins content to the bottom
-   without a `SafeArea` would silently fail BAR-05, with no test to catch it.** Browser is
-   the app's only pinned-footer screen today, so the exposure is one screen; the risk is the
-   next one. Recommend a widget test at a real viewport asserting the footer's bottom edge is
-   above the bar's top edge. Not absorbed here: this plan's remit is observations, and a new
-   test file is not a one-constant change.
+2. **~~No test asserts that any screen's pinned bottom content clears the bar.~~ WRONG AS
+   FIRST FILED — corrected 2026-08-15 by `13-VERIFICATION.md`, which checked by looking.**
+   `expectFooterAboveBar` (`test/shell/summon_shell_test.dart:817-825`) already asserts
+   `getRect(BrowserMacroGrid).bottom <= bar.top` and is called from both named browser reach
+   cases; 13-08 shipped it before this UAT ran. Item 6 was therefore *not* the only thing
+   covering the Browser footer, and acting on the original wording would have had Phase 14
+   rewrite a test it already owns.
+
+   **The real, narrower gap:** there is no **generic** guard that a *future* bottom-pinned
+   screen reserves for the bar. BAR-05 rides one injection (`summon_shell.dart:388-395`)
+   consumed by each screen's `SafeArea`; a new screen that pins content to the bottom without
+   one fails silently, with no error, assert or log, because every existing assertion names a
+   screen that already exists. Suggested fix is a **source guard** in the house style of
+   `push_sites_guard_test.dart`, not a fourth per-screen rect assertion. Full write-up in
+   `deferred-items.md`. Not absorbed here: a new test file is not a one-constant change.
+
+   *Kept visible rather than quietly rewritten, because the failure is instructive: a gap
+   reported from a UAT session is a claim about the suite, and a claim about the suite has to
+   be checked against the suite.*
 
 3. **A prose verdict cannot answer an occlusion question.** See the correction under item 6.
    Future UAT items that ask "does X cover Y" should ask for a frame, not a sentence.

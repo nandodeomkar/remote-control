@@ -62,7 +62,7 @@ Phase directories: [`milestones/v1.0-phases/`](./milestones/v1.0-phases/)
 
 ### v1.1 The Summon Bar (Phases 13-18)
 
-- [ ] **Phase 13: Summon Shell & Bar** - The bar rides every screen and raises a correctly-sized *empty* overlay in place; host shape, inset arithmetic and the whole dismiss vocabulary are settled before any surface content exists
+- [x] **Phase 13: Summon Shell & Bar** (10/10 plans) — completed 2026-08-15 — VERIFIED, passed with concerns: 10/10 requirements, 5/5 success criteria, 0 blocking gaps; all six hardware UAT items observed and **no constant tuned**. RET-03 satisfied on hardware, so Phase 14 inherits a verdict rather than an assumption. The bar rides every screen and raises a correctly-sized *empty* overlay in place; host shape, inset arithmetic and the whole dismiss vocabulary are settled before any surface content exists
 - [ ] **Phase 14: Raised Trackpad** - The trackpad raises over any screen and drives the PC cursor exactly as the full screen does, with a dismiss that can never fire from the pad body and never leaves a button held on the PC
 - [ ] **Phase 15: Raised Keyboard** - The keyboard becomes a third mount point of the same four pads: types on the first keystroke from any screen, lands on the pad it was left on with no hop, and releases every modifier on dismiss
 - [ ] **Phase 16: Bubble Retirement** - The floating bubble and its window are deleted outright, and everything they silently carried — the elevated-window advisory above all — has a new home before the delete lands
@@ -111,7 +111,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 13-10-PLAN.md — Hardware UAT: felt latency, the two heights, the resting tint and the back baseline, recorded
+- [x] 13-10-PLAN.md — Hardware UAT: felt latency, the two heights, the resting tint and the back baseline, recorded — all six observed, no constant tuned
 
 **UI hint**: yes
 

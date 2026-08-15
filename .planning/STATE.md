@@ -4,17 +4,17 @@ milestone: v1.1
 milestone_name: The Summon Bar
 current_phase: 13
 current_phase_name: Summon Shell & Bar
-status: executing
-stopped_at: Completed 13-09-PLAN.md
-last_updated: "2026-08-15T00:06:00.000Z"
+status: phase-complete
+stopped_at: Completed 13-10-PLAN.md — Phase 13 VERIFIED and closed
+last_updated: "2026-08-15T02:45:00.000Z"
 last_activity: 2026-08-15
-last_activity_desc: Phase 13 wave 5 resumed — 13-10 is the hardware UAT plan; the record is on disk with every slot blank and the debug APK is built, awaiting the owner's six observations at the blocking checkpoint
+last_activity_desc: "Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps). All six hardware UAT items observed and no constant tuned; RET-03 satisfied on hardware so Phase 14 inherits a verdict, not an assumption. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable) along the way"
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 10
-  completed_plans: 9
-  percent: 90
+  completed_plans: 10
+  percent: 100
 ---
 
 > ✅ **2026-08-08 — THE 100% IS NOW REAL.** It stopped being a file count on
@@ -43,11 +43,30 @@ all 12 phase directories at `milestones/v1.0-phases/`.
 
 ## Current Position
 
-Phase: 13 (Summon Shell & Bar) — EXECUTING
-Plan: 9 of 10 complete (13-01 … 13-09) — 13-10 outstanding
-Status: Executing Phase 13
-Last activity: 2026-08-15 — Wave 5 resumed at 13-10, the hardware UAT plan. 13-09 remains
-the last code landing: the phase's one genuine security control is in.
+Phase: 13 (Summon Shell & Bar) — ✅ COMPLETE and VERIFIED (2026-08-15)
+Plan: 10 of 10 complete (13-01 … 13-10)
+Status: Phase 13 closed. Next: Phase 14 (Raised Trackpad).
+Verdict: `13-VERIFICATION.md` — **passed with concerns**, 10/10 requirements, 5/5 success
+criteria, **0 blocking gaps**. Suites re-run by the verifier rather than quoted: 991 green,
+`flutter analyze` clean.
+
+**All six hardware UAT items observed, and NOT ONE CONSTANT WAS TUNED** — six values shipped
+from arithmetic and every one survived a real device, judged on the release (AOT) build.
+`RET-03 is SATISFIED`: the owner confirms the full-screen Trackpad is still clearly the
+larger surface, so **Phase 14 inherits a verdict where CONTEXT explicitly warned it must not
+assume one**, and Phase 17 may move the hub tiles on its strength. Phase 15 gets a confirmed
+432dp box, not a provisional one.
+
+Four non-blocking concerns are recorded in the verification. The instructive one: the
+coverage gap this phase's UAT reported was **wrong as first filed** — `expectFooterAboveBar`
+(`test/shell/summon_shell_test.dart:817`) already pins the Browser footer above the bar, and
+13-08 shipped it before the UAT ran. The corrected, narrower gap is that no *generic* guard
+stops a FUTURE bottom-pinned screen from omitting its `SafeArea`. Phase 14/15 must read the
+correction in `deferred-items.md` before acting, or they will rewrite a test that exists and
+miss the real exposure.
+
+Shipped during this phase: **v1.7.0** (pre-release, owner UAT) and **v1.7.1** (Latest,
+auto-updatable — carries the tray-flyout sizing fix from quick task 260815-a27).
 The keyboard icon is now disabled for exactly as long as a local text field holds focus,
 by a predicate that is a property of the FOCUSED NODE and names no screen — so the
 pairing sheet, both device-list fields and any future screen that grows a field are all

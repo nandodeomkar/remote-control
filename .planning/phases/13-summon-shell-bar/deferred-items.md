@@ -58,31 +58,47 @@ of the summon bar.
 
 ---
 
-## COVERAGE GAP — nothing pins "pinned bottom content clears the bar"
+## GAP — no GENERIC guard that a bottom-pinned screen reserves for the bar
 
-Surfaced by plan 13-10's UAT, and deliberately not absorbed into it (a new test
-file is not a one-constant change).
+> **CORRECTED 2026-08-15, after 13-VERIFICATION.md checked it by looking.**
+> This item was first filed claiming "nothing pins that pinned bottom content
+> clears the bar," recommending a widget test asserting the browser macro grid
+> sits above the bar. **That test already exists** — `expectFooterAboveBar` at
+> `test/shell/summon_shell_test.dart:817-825` asserts
+> `getRect(BrowserMacroGrid).bottom <= bar.top`, called from both named browser
+> reach cases at 360x640, and 13-08 shipped it (`df0c67c`) *before* the UAT that
+> reported it missing. Acting on the original wording would have had Phase 14
+> rewrite a test it already owns and miss the real exposure. The corrected item
+> is below.
 
 BAR-05 is reserved by ONE injection: `summon_shell.dart:388-395` adds
 `kSummonBarHeight` to both `padding.bottom` and `viewPadding.bottom`, and each
-screen's `SafeArea` consumes it. That is a good design — zero per-screen edits —
-but it has an unguarded failure mode:
+screen's `SafeArea` consumes it. Zero per-screen edits — which is the design's
+whole virtue, and also where its one unguarded failure mode lives:
 
-> **A screen that pins content to the bottom WITHOUT a `SafeArea` silently fails
-> BAR-05, and no test in the suite would notice.**
+> **A FUTURE screen that pins content to the bottom WITHOUT a `SafeArea` fails
+> BAR-05 silently.** Its bottom content is buried under the bar, there is no
+> error, no assert and no log, and no test in the suite would notice — because
+> every existing assertion names a screen that already exists.
 
-The geometry suite pins the inset arithmetic across five driven viewports;
-`push_sites_guard_test.dart` pins the route guard. Neither pins the composition.
-The only thing that ever checked it was a human looking at a screen.
+What IS covered today: `expectFooterAboveBar` pins the Browser macro grid
+specifically, at two named reach cases. `browser_screen.dart` is the app's only
+pinned-footer screen (macro grid at `:648-658`, inside the `SafeArea` at `:600`),
+it is guarded by that test, and it was independently confirmed on hardware in
+13-10's UAT.
 
-`browser_screen.dart` is the app's only pinned-footer screen today (its macro
-grid at `:648-658`, inside the `SafeArea` at `:600`), and it is correct — proven
-on hardware above. **The exposure is not today's screen; it is the next one.**
+What is NOT covered: the composition rule itself. The guarantee is per-screen and
+hand-written, so it protects the screens someone remembered.
 
-**Suggested fix:** a widget test at a real device viewport that pumps the Browser
-screen inside `SummonShell` and asserts the macro grid's bottom edge is above the
-bar's top edge. Cheap, and it converts the one thing this phase could only verify
-by eye into something the build verifies forever.
+**Suggested fix — a source guard, not another per-screen widget test.** The house
+already has three of these (`push_sites_guard_test.dart`, `icons_guard_test.dart`,
+`theme_tokens_guard_test.dart`) and `push_sites_guard_test.dart` is the closest
+analog: it scans `lib/` for a construction that must never appear bare, with a
+deliberate allowlist. The equivalent here asserts every screen-level `Scaffold`
+body either sits inside a `SafeArea` or is explicitly allowlisted. That catches
+the screen nobody remembered, which is the actual risk; a fourth per-screen rect
+assertion does not.
 
 **Suggested owner:** Phase 14 or 15 — both mount real content into the surface and
-will be reasoning about this exact geometry anyway.
+will be reasoning about this geometry anyway. **Read the correction above first**:
+do not re-add `expectFooterAboveBar`.

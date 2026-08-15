@@ -91,13 +91,17 @@ does not re-litigate it.
 1. **In-app route peeking has never existed in this app.** Filed as a deferred *idea* with
    its evidence, not as work. Nothing regressed because there was never anything there.
 
-2. **COVERAGE GAP: nothing pins "pinned bottom content clears the bar".** BAR-05 is reserved
-   by one injection (`summon_shell.dart:388-395`) that each screen's `SafeArea` consumes —
-   good design, zero per-screen edits, but a screen that pins content to the bottom *without*
-   a `SafeArea` fails BAR-05 silently and no test notices. Browser is the only pinned-footer
-   screen today and it is correct, proven on hardware. **The exposure is the next screen, not
-   this one.** Recommended to Phase 14 or 15, both of which will be reasoning about this
-   geometry anyway. Not absorbed: a new test file is not a one-constant change.
+2. **GAP: no GENERIC guard that a bottom-pinned screen reserves for the bar.** *(This item
+   was first written as "nothing pins that pinned bottom content clears the bar" and that was
+   wrong — `expectFooterAboveBar` at `test/shell/summon_shell_test.dart:817-825` already
+   pins the Browser macro grid, shipped by 13-08 before this UAT. Corrected by
+   `13-VERIFICATION.md`; the original is left visible in the record with the reason.)*
+   The real exposure is narrower: BAR-05 rides one injection (`summon_shell.dart:388-395`)
+   consumed by each screen's `SafeArea`, and every existing assertion names a screen that
+   already exists — so a **future** bottom-pinned screen without a `SafeArea` fails silently.
+   Fix is a source guard in the `push_sites_guard_test.dart` style, not another per-screen
+   rect assertion. Recommended to Phase 14 or 15. Not absorbed: a new test file is not a
+   one-constant change.
 
 3. **The browser macro row's suspected horizontal overflow is RESOLVED** — it was the
    widget-test font, exactly as `deferred-items.md` suspected. Spend nothing on it.

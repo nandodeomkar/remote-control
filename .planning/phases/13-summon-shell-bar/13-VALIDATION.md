@@ -2,10 +2,14 @@
 phase: 13
 slug: summon-shell-bar
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
-status: draft
+status: validated
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: 2026-08-14
+completed: 2026-08-15
+# All five Manual-Only Verifications were performed on hardware and recorded in
+# 13-UAT-RECORD.md (six items, every slot filled). Phase verdict and the
+# per-requirement evidence table live in 13-VERIFICATION.md.
 ---
 
 # Phase 13 — Validation Strategy
