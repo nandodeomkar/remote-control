@@ -108,14 +108,19 @@ drag — even though it is empty chrome in this build, judge the *space*.
 
 - Observation (vs the bubble window's 234dp): "Looks good." The 3dp deficit does not
   read as a downgrade.
-- Observation (still clearly smaller than the full Trackpad screen?): **OUTSTANDING.**
-  The owner's "looks good" answered the height question; this is the separate second
-  question and it has not been answered yet. It must not be inferred from the first.
+- Observation (still clearly smaller than the full Trackpad screen?): **YES — confirmed by the
+  owner.** The full-screen Trackpad remains clearly the larger, more precise surface.
 - Tuning requested (new height in dp, or "none" — 280 stays): **none** — 280 stays.
 - Resulting content box if tuned (`new height − 1 − 48` = ___ dp): unchanged at **231**dp.
 
-**Status:** 🟡 half observed — the height verdict is in (280 stays, 231dp of pad).
-Phase 14's RET-03 input is still open.
+**Status:** ✅ observed — no tuning.
+
+> **PHASE 14 INHERITS THIS, AS A FACT.** RET-03 — the justification for keeping the
+> full-screen Trackpad hub tile — is **satisfied**: the owner confirms on hardware that the
+> full Trackpad screen is still clearly the larger and more precise surface, so the raised
+> 231dp pad does not replace it. Phase 14 must NOT re-derive this, and Phase 17 may move the
+> hub tiles on the strength of it (RET-02). The 3dp deficit against the retired bubble
+> window's 234dp was judged and explicitly does not read as a downgrade.
 
 ---
 
