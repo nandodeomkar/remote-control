@@ -59,6 +59,37 @@
 /// is a required parameter, and keeping ownership at the widget that mounts
 /// both the band and the content is what lets plan 14-03's pill rebuild
 /// locally while the `Listener` subtree never rebuilds off drag-lock.
+///
+/// # Why this content unmounts on dismiss (D-14-12)
+///
+/// The raised trackpad's content **unmounts** at the lower's animation end,
+/// while Phase 15's raised keyboard will stay mounted. That asymmetry is
+/// deliberate, and it is not a tidiness preference.
+///
+/// [TrackpadCore] acquires a **process-wide, ref-counted keep-awake hold** in
+/// `initState` and releases it in `dispose` (D-14, RESEARCH Pitfall 4). Left
+/// mounted-but-hidden, this widget would therefore keep the phone's screen from
+/// ever sleeping — on every screen, for the whole session, whether or not the
+/// surface is up. That is a battery drain with **no symptom until the phone is
+/// hot**: nothing on screen changes, no test fails, and the owner discovers it
+/// as "this app kills my battery". There is nothing visual to preserve across
+/// the gap either — the content is a dot grid, a hint `Text` and three buttons,
+/// all rebuilt in one frame — so the split costs nothing and buys the hold back.
+/// The keyboard has the opposite trade (an attached IME and pad-page state that
+/// is expensive and visible to lose), which is why the two policies differ.
+///
+/// **Unifying the two policies is exactly what SAFE-02's explicit seam exists to
+/// survive.** If a later refactor makes this content stay mounted, the dismiss
+/// flush must still run — which is why it is `TrackpadCoreState.dismissed()`,
+/// called from the registration below, rather than an unmount side effect.
+///
+/// One "fix" is specifically forbidden: calling `keepAwake.release()` on dismiss
+/// while leaving `acquire()` in `initState` **is not symmetric** — it drops a
+/// hold this core never took a second time, so a Presenter show running
+/// underneath loses the hold keeping its screen alive mid-talk. It passes a
+/// naive "does the screen sleep after dismiss?" check and fails silently in the
+/// one situation that matters. The pairing lives inside [TrackpadCore]'s own
+/// lifecycle; leave it there.
 library;
 
 import 'package:flutter/material.dart';
@@ -69,12 +100,15 @@ import 'package:remote_protocol/remote_protocol.dart';
 import '../net/connection_providers.dart';
 import '../net/connection_service.dart';
 import '../settings/haptics.dart';
+import '../shell/summon_scope.dart';
 import 'dot_grid.dart';
 import 'mouse_buttons.dart';
 import 'trackpad_core.dart';
 
-/// Key on the raised surface's [TrackpadCore]. Tests read its rendered rect to
-/// assert the protected 231dp of pad, and drive pointer streams at its centre.
+/// Key on the wrapper immediately around the raised surface's [TrackpadCore]
+/// (the core itself carries the `GlobalKey` the dismiss seam needs). Tests read
+/// its rendered rect to assert the protected 231dp of pad, and drive pointer
+/// streams at its centre — both resolve to the pad's own `Listener`.
 const Key kSummonTrackpadPadKey = Key('summon-trackpad-pad');
 
 /// Key on the raised surface's [MouseButtonsBar]. Tests read its rendered
@@ -107,10 +141,66 @@ class _SummonTrackpadState extends ConsumerState<SummonTrackpad> {
   /// lives inside [TrackpadCore] and never pays a provider lookup per event.
   late final ConnectionService _service;
 
+  /// The handle onto the live [TrackpadCoreState], so the dismiss seam can
+  /// reach [TrackpadCoreState.dismissed] — the core's class doc says it is
+  /// public precisely so a parent may do this.
+  ///
+  /// Created ONCE here and **never rebuilt**. A re-keyed subtree recreates
+  /// `TrackpadCoreState`, which would churn the ref-counted keep-awake hold and
+  /// re-run `initState`'s subscriptions on something as ordinary as a
+  /// connection blip (14-UI-SPEC § Discretion D3's one binding constraint).
+  final GlobalKey<TrackpadCoreState> _coreKey = GlobalKey<TrackpadCoreState>();
+
+  /// The registered handler, stored so [dispose] can compare by **identity**.
+  /// A fresh tear-off would be a different object every time it is written.
+  late final void Function(SummonSurfaceKind) _handler = _onSurfaceDismissed;
+
+  /// The shell controller, cached at registration so [dispose] needs no
+  /// inherited lookup (illegal that late in the lifecycle).
+  SummonShellController? _controller;
+  bool _registered = false;
+
   @override
   void initState() {
     super.initState();
     _service = ref.read(connectionServiceProvider);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Registered HERE, not in initState: `SummonScope.of` is an inherited
+    // lookup and inherited widgets are unreachable from `initState`. This is
+    // the same reason `SummonBackGuard` registers its guard id from
+    // `didChangeDependencies` (summon_scope.dart:149-151). The flag keeps it to
+    // once — `didChangeDependencies` runs again on any dependency change.
+    if (_registered) return;
+    _registered = true;
+    _controller = SummonScope.of(context)..onSurfaceDismissed = _handler;
+  }
+
+  /// SAFE-02: the single dismiss seam (D-13-10) fires for whichever surface is
+  /// LEAVING — the lower and the swap both route through it — so this branches
+  /// on the outgoing kind rather than assuming it is ours.
+  void _onSurfaceDismissed(SummonSurfaceKind outgoing) {
+    if (outgoing != SummonSurfaceKind.trackpad) return;
+    _coreKey.currentState?.dismissed();
+  }
+
+  @override
+  void dispose() {
+    // De-register ONLY if the seam still holds OUR handler. The identity guard
+    // is a latent Phase-15 bug fix, not a style point: on a swap Flutter runs
+    // the INCOMING widget's `didChangeDependencies` before the OUTGOING
+    // widget's `dispose`, so an unconditional clear here would erase the raised
+    // keyboard's freshly-registered handler the instant the trackpad went away
+    // — and a Shift left locked on the PC would have no chip to release it.
+    final controller = _controller;
+    if (controller != null &&
+        identical(controller.onSurfaceDismissed, _handler)) {
+      controller.onSurfaceDismissed = null;
+    }
+    super.dispose();
   }
 
   /// L/M/R bar press: reliable click + the same haptic tick as tap-clicks —
@@ -161,13 +251,23 @@ class _SummonTrackpadState extends ConsumerState<SummonTrackpad> {
           // sanctioned fix is kSummonTrackpadHeight — never a scroll view, a
           // FittedBox, a minimum-height fallback, or hiding the bar.
           Expanded(
-            child: TrackpadCore(
+            // A widget has ONE key, and the core's must be the `_coreKey` that
+            // reaches its State for the dismiss flush — so the test-facing
+            // locator moves one level out onto this `KeyedSubtree`. It is a
+            // proxy with no render object of its own, so `find.byKey` still
+            // resolves to the pad's `Listener` and every rect/gesture read
+            // against `kSummonTrackpadPadKey` measures the same box it did
+            // before.
+            child: KeyedSubtree(
               key: kSummonTrackpadPadKey,
-              authed: authed,
-              dragLock: widget.dragLock,
-              // 22px window-surface dot grid: the raised slab is the retiring
-              // window's size class, not the full screen's (D-14 discretion).
-              dotTile: kTrackpadDotTileWindow,
+              child: TrackpadCore(
+                key: _coreKey,
+                authed: authed,
+                dragLock: widget.dragLock,
+                // 22px window-surface dot grid: the raised slab is the retiring
+                // window's size class, not the full screen's (D-14 discretion).
+                dotTile: kTrackpadDotTileWindow,
+              ),
             ),
           ),
           // 56dp, the retiring window's bar height rather than the full

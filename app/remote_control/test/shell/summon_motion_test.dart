@@ -365,10 +365,40 @@ void main() {
 
     final controller = SummonScope.of(contextOf(t, kHarnessRootText));
     final log = <SummonSurfaceKind>[];
-    controller.onSurfaceDismissed = log.add;
+
+    // THE SEAM IS A SINGLE SLOT, AND SINCE 14-02 PRODUCTION OWNS IT.
+    //
+    // `SummonTrackpad` registers its own handler from `didChangeDependencies`
+    // on every mount (SAFE-02 — it routes the dismiss to
+    // `TrackpadCoreState.dismissed()`), which overwrites whatever this test
+    // assigned. The original `controller.onSurfaceDismissed = log.add` therefore
+    // stopped recording the moment the raised trackpad mounted, and the seam it
+    // was asserting on went untested — the failure mode this repair exists to
+    // remove.
+    //
+    // So the spy INTERPOSES instead of owning: it wraps the live handler and
+    // forwards to it, and is re-installed after every point where a surface's
+    // CONTENT MOUNTS — which is every raise AND the start of a swap, since the
+    // shell flips `_rendered` to the incoming kind before the height finishes
+    // lerping (D-14-13). Chaining rather than replacing is what keeps BOTH the
+    // accounting assertion below and the real drag-lock flush alive in the same
+    // run.
+    void Function(SummonSurfaceKind)? wrapper;
+    void spyOnSeam() {
+      final current = controller.onSurfaceDismissed;
+      if (identical(current, wrapper)) return; // already interposed
+      wrapper = (kind) {
+        log.add(kind);
+        current?.call(kind);
+      };
+      controller.onSurfaceDismissed = wrapper;
+    }
+
+    spyOnSeam();
 
     // A plain raise dismisses nothing; the plain lower reports the surface.
     await raiseAndLand(t, kSummonTrackpadIconKey);
+    spyOnSeam();
     expect(log, isEmpty, reason: 'a raise from nothing has no outgoing surface');
     await lowerAndLand(t, kSummonTrackpadIconKey);
     expect(
@@ -380,8 +410,10 @@ void main() {
     // The swap edge is a dismiss for the OUTGOING surface.
     log.clear();
     await raiseAndLand(t, kSummonKeyboardIconKey);
+    spyOnSeam();
     expect(log, isEmpty);
     await raiseAndLand(t, kSummonTrackpadIconKey); // swap keyboard → trackpad
+    spyOnSeam();
     expect(
       log,
       <SummonSurfaceKind>[SummonSurfaceKind.keyboard],
@@ -404,6 +436,7 @@ void main() {
     // fired once, on the lower it triggers.
     log.clear();
     await raiseAndLand(t, kSummonKeyboardIconKey);
+    spyOnSeam();
     await t.tap(find.byKey(kSummonTrackpadIconKey)); // swap starts
     await t.pump();
     expect(
@@ -411,6 +444,10 @@ void main() {
       <SummonSurfaceKind>[SummonSurfaceKind.keyboard],
       reason: 'the swap edge reported the ORIGIN kind when the swap started',
     );
+    // The swap START already mounted the incoming trackpad content, which
+    // registered its own handler over the spy — re-interpose before the
+    // destination tap, or the second report below lands in production only.
+    spyOnSeam();
 
     await t.pump(const Duration(milliseconds: 100));
     await t.tap(find.byKey(kSummonTrackpadIconKey)); // the DESTINATION icon

@@ -283,6 +283,29 @@ class _SummonShellState extends ConsumerState<SummonShell>
     unawaited(_swap.forward());
   }
 
+  /// **D-14-12 — clearing `_rendered` here IS the raised trackpad's unmount,
+  /// and Phase 14 made that load-bearing.**
+  ///
+  /// This line predates Phase 14 and reads like housekeeping. It is not: at the
+  /// lower's animation end it takes the whole surface subtree out of the tree,
+  /// which is what runs `TrackpadCore.dispose` — releasing the **process-wide,
+  /// ref-counted keep-awake hold** that core acquires on mount. Left mounted,
+  /// the raised trackpad would keep the phone's screen alive on every screen for
+  /// the whole session, a drain with no symptom until the phone is hot.
+  ///
+  /// Phase 15's raised keyboard will deliberately do the OPPOSITE and stay
+  /// mounted (an attached IME and pad-page state are expensive and visible to
+  /// lose). The asymmetry is intended; the reasoning for both halves lives in
+  /// `summon_trackpad.dart`'s library doc under "Why this content unmounts on
+  /// dismiss". Do not unify the two policies to make this method uniform.
+  ///
+  /// Because the unmount lands at animation END, the hold is held for the
+  /// ~150ms of the lower. That cost is accepted knowingly: unmounting at the
+  /// gesture would slide a bare slab off screen instead of the surface the
+  /// owner is watching leave. The **drag-lock release** is NOT deferred with it
+  /// — SAFE-02 fires at the gesture through
+  /// `SummonShellController.onSurfaceDismissed`, which is exactly why that seam
+  /// exists rather than relying on this unmount.
   void _onRaiseStatus(AnimationStatus status) {
     if (status == AnimationStatus.dismissed && _rendered != null) {
       setState(() => _rendered = null);
@@ -490,6 +513,25 @@ class _SummonShellState extends ConsumerState<SummonShell>
                             offset: Offset(0, (1 - _curvedRaise.value) * slab),
                             child: child,
                           ),
+                          // D-14-13 — THE CONTENT FLIPS AT SWAP START, NOT AT
+                          // SWAP END, and that is the decision rather than an
+                          // oversight. `rendered` takes the incoming kind the
+                          // moment the swap is committed (`_rendered` is set
+                          // before `_swap.forward()` above), while only the
+                          // HEIGHT lerps. So for the ~200ms of a swap the
+                          // incoming surface renders inside a still-resizing
+                          // box — the raised trackpad briefly lays out at the
+                          // keyboard's height and back.
+                          //
+                          // Flipping at swap END would need a THIRD kind
+                          // variable beside `_fromKind`/`_toKind` — the kind
+                          // currently PAINTED, distinct from both endpoints —
+                          // and a fourth state to reconcile when a swap is
+                          // reversed mid-flight (which `_onSwap` explicitly
+                          // supports). DO NOT ADD ONE. The cost of the current
+                          // behaviour is bounded by CR-4: the pad is the only
+                          // flexible child, so a shorter box shrinks the pad
+                          // and never the 56dp button bar.
                           child: SummonSurface(kind: rendered, height: slab),
                         );
                       },
