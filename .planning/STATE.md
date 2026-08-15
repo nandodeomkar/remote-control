@@ -5,8 +5,8 @@ milestone_name: The Summon Bar
 current_phase: 13
 current_phase_name: Summon Shell & Bar
 status: phase-complete
-stopped_at: Phase 14 context gathered
-last_updated: "2026-08-15T03:28:40.700Z"
+stopped_at: Phase 14 UI-SPEC approved
+last_updated: "2026-08-15T09:52:57.521Z"
 progress:
   total_phases: 6
   completed_phases: 1
@@ -14,7 +14,7 @@ progress:
   completed_plans: 10
   percent: 100
 last_activity: 2026-08-15
-last_activity_desc: "Phase 14 (Raised Trackpad) context gathered — 14-CONTEXT.md written, 16 decisions across four areas. Headline: the L/M/R bar rides the raised surface (middle click has no gesture), so kSummonTrackpadHeight grows 280 → 336 to protect the 231dp of pad the owner judged on hardware. RET-03 is inherited SATISFIED and must not be re-derived. Two stale upstream claims corrected in CONTEXT (ROADMAP's 363px pad figure; the deferred SafeArea GAP item). Before that: Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps), all six hardware UAT items observed and no constant tuned. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable)"
+last_activity_desc: "Phase 14 (Raised Trackpad) UI design contract approved — 14-UI-SPEC.md written and verified 6/6 (5 PASS, 1 non-blocking Spacing FLAG, since applied). Zero new tokens, glyphs, packages or measurements: the phase re-composes shipped widgets into the slab Phase 13 left empty. Four conflicts resolved that no upstream doc names — CR-1 (40dp L/M/R buttons, knowing exception + one UAT line), CR-2 (a real defect: a stale 'Drag locked' pill survives a swap-back; the shared flush must route through TrackpadDriver.reset()), CR-3 (pill fits the dead width with no FittedBox; pill tests must drive 411dp), CR-4 (pad is the first flexible child above a fixed 56dp bar — assert contentHeight − 56 > 0). UI-consideration probe: 18 applicable, 18 resolved explicit, 0 unresolved, after correcting the classifier's spurious form/list-collection tags on the gesture surfaces. Before that: Phase 14 context gathered — 14-CONTEXT.md, 16 decisions across four areas. Headline: the L/M/R bar rides the raised surface (middle click has no gesture), so kSummonTrackpadHeight grows 280 → 336 to protect the 231dp of pad the owner judged on hardware. RET-03 is inherited SATISFIED and must not be re-derived. Two stale upstream claims corrected in CONTEXT (ROADMAP's 363px pad figure; the deferred SafeArea GAP item). Before that: Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps), all six hardware UAT items observed and no constant tuned. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable)"
 ---
 
 > ✅ **2026-08-08 — THE 100% IS NOW REAL.** It stopped being a file count on
@@ -585,9 +585,9 @@ plus the audit's own tech-debt list.
 
 ## Session Continuity
 
-Last session: 2026-08-15T03:28:40.666Z
-Stopped at: Phase 14 context gathered
-Resume file: .planning/phases/14-raised-trackpad/14-CONTEXT.md
+Last session: 2026-08-15T09:52:57.474Z
+Stopped at: Phase 14 UI-SPEC approved
+Resume file: .planning/phases/14-raised-trackpad/14-UI-SPEC.md
 
 Previous session: 2026-08-12T16:20:00.000Z — quick 260812-tsw closed the last pending
 todo (a dismissed keyboard panel releases a locked modifier on the PC); v1.0 was closed
