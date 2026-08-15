@@ -1,10 +1,11 @@
 ---
 phase: 14
 slug: raised-trackpad
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-08-15
+reviewed_at: 2026-08-15
 ---
 
 # Phase 14 — UI Design Contract
@@ -55,12 +56,12 @@ Inherited. **Phase 14 introduces no new measurement.** Every value below is alre
 
 | Value | Phase-14 usage | Already in the tree at |
 |-------|----------------|------------------------|
-| 1 | The surface's top hairline (unchanged from Phase 13) | `kSummonHairline` |
+| 1 | The surface's top hairline (unchanged from Phase 13) — **paint parameter, not a spacing step** | `kSummonHairline` |
 | 4 | Pill vertical padding; pill icon→label gap | `floating_trackpad_window.dart:297, 307` |
 | 8 | L/M/R inter-button gaps; the bar's vertical padding; button corner radius | `mouse_buttons.dart:55, 69, 80, 152` |
 | 12 | Pill horizontal padding (see the on-grid note below) | `trackpad_screen.dart:328` |
 | 16 | The L/M/R bar's horizontal padding | `mouse_buttons.dart:55` |
-| 22 | Dot-grid tile on the raised pad | `kTrackpadDotTileWindow` |
+| 22 | Dot-grid tile on the raised pad — **paint parameter, not a spacing step. Never a legal gap, padding or inset value** | `kTrackpadDotTileWindow` |
 | 24 | Handle glyph size; the pill's total height (4 + 16 + 4) | `kSummonGlyphSize` |
 | 48 | The handle band; the handle's 48×48 tap target | `kSummonHandleBandHeight` |
 | 56 | The L/M/R bar's height; the summon bar's height | `mouse_buttons.dart` `height: 56`; `kSummonBarHeight` |
@@ -380,9 +381,21 @@ Recorded as a decision, not an omission, because the checker's Copywriting dimen
 
 ## UI Considerations
 
-Shape-rooted state coverage over the five elements this phase renders. Empty-state and error-state **copy** live in § Copywriting Contract; these rows cover **state** and reference that section rather than restating it.
+Shape-rooted state coverage over the five elements this phase renders, produced by the `ui-consideration-probe` engine and resolved with the owner on 2026-08-15. Empty-state and error-state **copy** live in § Copywriting Contract; these rows cover **state** and reference that section rather than restating it.
 
-**Coverage: 26 applicable · 26 resolved (23 explicit / 3 backstop) · 0 unresolved.**
+**Element kinds — author-confirmed, overriding the prose classifier.** The heuristic classifier tagged E1 as `list-collection` and E4 as `form` + `list-collection`. Both were corrected on review: a raw-pointer gesture surface has neither fields nor items, and those spurious kinds were raising `empty` / `partial` / `zero-one-many` on surfaces that have no such states. Nothing was found missing in the other direction — the handle, the pill and the button bar classified correctly.
+
+| Element | Confirmed kinds | Probe-raised categories |
+|---------|-----------------|-------------------------|
+| E1 surface | `interactive-control`, `static-content` | loading, error, overflow, long-text |
+| E2 handle | `interactive-control`, `static-content` | loading, error, overflow, long-text |
+| E3 pill | `static-content` | overflow, long-text |
+| E4 pad | `interactive-control`, `static-content` | loading, error, overflow, long-text |
+| E5 L/M/R bar | `interactive-control`, `static-content` | loading, error, overflow, long-text |
+
+**Closed-taxonomy coverage: 18 applicable · 18 resolved (18 explicit / 0 backstop) · 0 unresolved.**
+
+**Authored rows beyond the closed taxonomy: 19 · 16 explicit · 3 backstop.** Any row below whose category is *not* listed in the *Probe-raised* column above is an authored extra — the open-axis coverage the closed taxonomy does not raise (accessibility, reduced motion, offline, concurrency, power) plus the per-element `empty` / `populated` / `partial` rows kept for the record. Deliberate: the closed taxonomy is **complemented** by prose-owned open-axis coverage, not bounded by it.
 
 ### E1 — The raised trackpad surface (`SummonTrackpad`, content container)
 
@@ -424,8 +437,10 @@ Shape-rooted state coverage over the five elements this phase renders. Empty-sta
 | Category | Status | Resolution |
 |----------|--------|------------|
 | populated | ✅ covered | Dot grid at 22px tile under a raw `Listener`, hint centred above it in an `IgnorePointer`. **Behaviourally identical to the full screen by construction** — same widget, same engine (SURF-01 / SC1) |
+| loading | ✅ covered | **No loading state.** `TrackpadCore` mounts on the raise's **first frame** — no `await`, no `Future`, no progressive reveal; the dot grid and the hint paint immediately. No spinner, no skeleton, no dimmed-pending pad, in this phase or any later one *(probe-raised; resolved 2026-08-15)* |
 | error | ✅ covered | Disconnected swaps the hint string; volatile frames are dropped by the service's own gating. No error UI on the pad, ever |
 | overflow | ✅ covered | Sizes from `Expanded`; absorbs every clamp (§ CR-4). The dot grid tiles from the origin and simply draws fewer rows in a shorter box |
+| long-text | ✅ covered | The pad renders exactly **one** string — the hint const, `Drag to move the cursor` / `Not connected`. Both are fixed `const`s, neither user-supplied nor localised in v1, so there is no growth path to truncate, ellipsise or reflow *(probe-raised; resolved 2026-08-15)* |
 | accessibility | 🧪 backstop | A raw pointer surface has no discrete semantics node and gains none — it is not a control, and inventing one would put a recognizer near the hot path. **Backstop:** SUM-05's assistive-service route is the *handle* (E2), which is the covered claim. Recorded so the absence reads as decided |
 | reduced motion | ✅ covered | No `MediaQuery.disableAnimations` branch is added, inheriting 13-UI-SPEC's recorded decision: a 200/150ms translate with no parallax, scale, blur or opacity is already inside every reduced-motion guideline |
 
@@ -434,6 +449,7 @@ Shape-rooted state coverage over the five elements this phase renders. Empty-sta
 | Category | Status | Resolution |
 |----------|--------|------------|
 | populated | ✅ covered | Unchanged widget, `height: 56`, `enabled: authed`. L flex 2 / M flex 1 / R flex 2, 8dp gaps, 16dp horizontal padding |
+| loading | ✅ covered | **No loading state.** `enabled: authed` is a **two-valued** read off `connectionStatusProvider` — there is no pending/connecting third rendering of the bar. No spinner, no skeleton, no dimmed-pending variant; reconnecting renders exactly as disconnected (§ E1 partial) *(probe-raised; resolved 2026-08-15)* |
 | error | ✅ covered | Disconnected → all-muted, non-interactive. **"Muted, not red"**, already shipped |
 | partial | ✅ covered | Two states (enabled / disabled) plus a momentary per-button tap-down flash. All three already ship |
 | overflow | ✅ covered | Fixed 56dp; `buttonMinHeight = 40` is derived and non-overflowing by the widget's own arithmetic (`mouse_buttons.dart:48-51`, written for exactly this 56dp case) |
@@ -489,16 +505,16 @@ Shape-rooted state coverage over the five elements this phase renders. Empty-sta
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: **PASS**
+- [x] Dimension 2 Visuals: **PASS**
+- [x] Dimension 3 Color: **PASS**
+- [x] Dimension 4 Typography: **PASS**
+- [x] Dimension 5 Spacing: **FLAG** (non-blocking) — every *new* value is on the 4dp grid and no new gap, padding or inset is off it; the four carried off-grid values (1, 1.2, 22, 999) are all inherited paint parameters that ship today. **Recommendation applied:** 1 and 22 are now labelled *paint parameter, not a spacing step* in the § Spacing Scale table, so a reader scanning that table cannot mistake 22 for a legal gap value.
+- [x] Dimension 6 Registry Safety: **PASS**
 
-**UI-consideration coverage:** 26 applicable · 26 resolved (23 explicit / 3 backstop) · 0 unresolved.
+**UI-consideration coverage (probe-verified, `ui-consideration-probe`):** 18 applicable · 18 resolved (18 explicit / 0 backstop) · 0 unresolved. Plus 19 authored rows beyond the closed taxonomy (16 explicit / 3 backstop) — see § UI Considerations.
 
-**Approval:** pending
+**Approval:** **APPROVED** by `gsd-ui-checker`, 2026-08-15. 6/6 dimensions cleared (5 PASS, 1 non-blocking FLAG, since applied).
 
 ### Five things the planner must carry forward
 
