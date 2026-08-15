@@ -17,6 +17,16 @@
 //     plus the mid-fall device whose available height sits under 432.
 //  6. the content box Phases 14 and 15 inherit — height minus the top rule
 //     minus the handle band, on every device, for both surfaces.
+//  7. (14-01) D-14-02 and CR-4 — the raised pad is STILL the 231dp the owner
+//     judged on hardware after Phase 14 docked a fixed 56dp L/M/R bar under
+//     it, and that pad stays above zero on all five driven viewports. The
+//     first discriminates against paying for the new bar out of the one
+//     hardware-validated number in the geometry (a regression that is
+//     invisible without a measured assertion); the second against the new
+//     overflow mode a fixed-height child introduces into a box that could
+//     previously shrink to nothing. Both are arithmetic over the constants —
+//     RET-03 itself is an INHERITED hardware verdict and is not re-derived
+//     here or anywhere else in this phase (D-14-00).
 //
 // ── THE TWO HALVES OF THIS FILE ────────────────────────────────────────────
 //
@@ -143,6 +153,13 @@ double _surfaceHeightFor(_Device d, SummonSurfaceKind kind) {
   return available < chosen ? available : chosen;
 }
 
+/// The L/M/R bar's fixed height on the raised trackpad surface (D-14-01) — the
+/// retiring window's 56, not the full screen's 64. Re-declared here rather than
+/// imported for the same reason every other number in this file is: an
+/// expectation that reached into the production widget would pass for any
+/// value it happened to hold.
+const double _kButtonsBarHeight = 56;
+
 /// The devices on which [kind]'s clamp actually binds, computed rather than
 /// listed.
 List<String> _clampedOn(SummonSurfaceKind kind) => <String>[
@@ -159,7 +176,7 @@ void main() {
       expect(kSummonIconGap, 32);
       expect(kSummonGlyphSize, 24);
       expect(kSummonHandleBandHeight, 48);
-      expect(kSummonTrackpadHeight, 280);
+      expect(kSummonTrackpadHeight, 336);
       expect(kSummonKeyboardHeight, 432);
     });
 
@@ -331,21 +348,53 @@ void main() {
       }
     }
 
-    test('CR-3 — at the starting constant the raised trackpad is 3dp BEHIND '
-        'the FloatingTrackpadWindow it replaces (Phase 14\'s RET-03 input)',
-        () {
-      const retiringPadHeight = 234.0; // ARCHITECTURE §4.4, device A
-      final content = summonSurfaceContentHeight(
-        SummonSurfaceKind.trackpad,
-        _availableFor(_deviceA),
-      );
+    test('D-14-02 — the raised pad is still the 231dp the owner judged on '
+        'hardware, AFTER the 56dp button bar was added', () {
+      final pad = summonSurfaceContentHeight(
+            SummonSurfaceKind.trackpad,
+            _availableFor(_deviceA),
+          ) -
+          _kButtonsBarHeight;
       expect(
-        retiringPadHeight - content,
-        closeTo(3, 0.01),
-        reason: 'recorded, not fixed: 280 is D-13-14\'s locked starting value '
-            'and the tuning session is this phase\'s UAT. Do not let Phase 14 '
-            'assume RET-03 passes',
+        pad,
+        closeTo(231, 0.01),
+        reason: 'THE PROTECTED NUMBER. 231dp is the only figure in this '
+            'geometry a human judged on real hardware, and the verdict is '
+            'INHERITED, not re-derived: 13-UAT-RECORD.md:109-123 records both '
+            '"looks good" at this pad height with no tuning requested AND '
+            'RET-03 SATISFIED — the full Trackpad screen is still clearly the '
+            'larger, more precise surface. SC5 / RET-03 is discharged by that '
+            'hardware verdict plus this arithmetic (~2.8x the pad), so it must '
+            'not be re-asked on any UAT script. D-14-01 then added the L/M/R '
+            'bar because middle click has no gesture anywhere in the app; '
+            'D-14-02 grew kSummonTrackpadHeight 280 -> 336 so the bar was paid '
+            'for out of the BOX rather than out of this number. A failure here '
+            'means the one validated measurement in the phase was spent',
       );
+    });
+
+    test('CR-4 — the pad survives the clamp on EVERY driven viewport: '
+        'contentHeight - 56 > 0, so the fixed bar never overflows', () {
+      for (final d in _devices) {
+        final pad = summonSurfaceContentHeight(
+              SummonSurfaceKind.trackpad,
+              _availableFor(d),
+            ) -
+            _kButtonsBarHeight;
+        expect(
+          pad,
+          greaterThan(0),
+          reason: '${d.id}: the pad is the surface\'s ONLY flexible child '
+              'above a fixed 56dp bar, so it absorbs every clamp. The worst '
+              'driven viewport is device D (360x640, IME up, available = 270), '
+              'which still leaves 165dp of pad. If this ever goes red the '
+              'sanctioned fix is kSummonTrackpadHeight — NEVER a '
+              'SingleChildScrollView, never a FittedBox or scale-down wrapper, '
+              'never a minimum-height fallback, and never hiding the button '
+              'bar, because each replaces a loud arithmetic failure with a '
+              'silent behavioural one (and hiding the bar loses middle click)',
+        );
+      }
     });
   });
 

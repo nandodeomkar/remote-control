@@ -15,9 +15,23 @@
 //     bar is never occluded. Invariants I3 and I4 ride along.
 //  5. SUM-01 — raising navigates NOWHERE: a NavigatorObserver sees zero pushes,
 //     pops, replacements and removals across a full raise and lower.
-//  6. D-13-08 — the raised surface's only descendants are the 48dp handle band
-//     and an empty expanded region. No Text, no placeholder, no readout. THE
-//     EMPTINESS IS THE DELIVERABLE.
+//  6. D-13-08 / SURF-01 — SPLIT IN TWO by 14-01, because the emptiness is now
+//     true of one kind only. Both halves keep the same handle-band geometry
+//     assertions (band height, band width, `band.top == surfaceRect.top +
+//     kSummonHairline`, the real 48x48 Semantics target, and the measured
+//     content box), because those are claims about the BAND and hold for both
+//     kinds — dropping them from either half would let a content change move
+//     the band with nothing to catch it.
+//     * The KEYBOARD half keeps D-13-08 verbatim: no Text, no placeholder, no
+//       readout, one Expanded. The emptiness is now Phase 15's slot rather
+//       than the deliverable, and this half is what catches a placeholder
+//       shipped in the meantime.
+//     * The TRACKPAD half asserts the opposite and is the shell-level read of
+//       14-UI-SPEC E1: the content box's only children are the pad and the
+//       56dp L/M/R bar, and the pad is the content box minus that bar. It
+//       discriminates against a surface that renders the bar but no pad, a pad
+//       but no bar (which would lose middle click entirely — D-14-01), or a
+//       pad sized by anything other than what is left over.
 //  7. BAR-02 — the bar wins taps inside its own rect on EVERY frame of a raise,
 //     including while the surface geometrically covers it mid-animation. That
 //     is what makes the bar "visible and tappable the whole time" executable.
@@ -86,6 +100,7 @@ import 'package:remote_control/shell/summon_icon_button.dart';
 import 'package:remote_control/shell/summon_scope.dart';
 import 'package:remote_control/shell/summon_shell.dart';
 import 'package:remote_control/shell/summon_surface.dart';
+import 'package:remote_control/trackpad/summon_trackpad.dart';
 import 'package:remote_control/widgets/uipi_banner.dart';
 
 import 'summon_test_harness.dart';
@@ -100,6 +115,12 @@ const double kRefBottom = 48;
 /// likely to strand a list's last row, which is why it is the one driven by
 /// hand rather than the reference device.
 const Size kShortSize = Size(360, 640);
+
+/// The L/M/R bar's fixed height on the raised trackpad surface (D-14-01) — the
+/// retiring window's 56, not the full screen's 64. Written here rather than
+/// read off the widget, per the house rule: an expectation that asked the
+/// production code for its own number would pass for any number it held.
+const double kTrackpadButtonsBarHeight = 56;
 
 /// Longer than any Material page transition, so a push lands without
 /// `pumpAndSettle`.
@@ -149,8 +170,9 @@ class _ScreenService extends RecordingService {
     authed = true;
   }
 
-  /// Every message the screen sent reliably, in order.
-  final List<RemoteMessage> reliable = [];
+  // `reliable` and its `sendReliable` override moved UP into
+  // `RecordingService` in 14-01, where the shell suites share them; redeclaring
+  // them here would shadow the inherited pair for no gain.
 
   /// The parked tab snapshot the tabs store reads on build.
   TabsSnapshot? tabs;
@@ -163,9 +185,6 @@ class _ScreenService extends RecordingService {
 
   @override
   BookmarksSnapshot? get bookmarksSnapshot => bookmarks;
-
-  @override
-  void sendReliable(RemoteMessage msg) => reliable.add(msg);
 }
 
 /// Twelve tabs — far more than a 360x640 viewport shows, so the tab list is
@@ -436,28 +455,19 @@ void main() {
     );
   });
 
-  testWidgets(
-      'D-13-08: the raised surface is EMPTY — its only descendants are the '
-      '48dp handle band and an empty expanded region', (t) async {
-    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
-    final nav = GlobalKey<NavigatorState>();
-    await pumpShell(t, nav: nav);
-    await raiseAndLand(t, kSummonTrackpadIconKey);
-
+  /// The handle-band claims both halves of the split D-13-08 case share.
+  ///
+  /// They are claims about the BAND, so they hold for either kind and must be
+  /// asserted on both — the band sits above whatever content is mounted, and a
+  /// content change that shifted it would otherwise be caught on one kind
+  /// only. Returns the measured content box for the caller to assert against.
+  Rect expectHandleBandGeometry(
+    WidgetTester t, {
+    required SummonSurfaceKind kind,
+  }) {
     final surface = find.byKey(kSummonSurfaceKey);
     expect(
-      find.descendant(of: surface, matching: find.byType(Text)),
-      findsNothing,
-      reason: 'no empty-state heading, body, hint or debug height readout — '
-          'a placeholder is exactly the throwaway artefact that can confuse a '
-          'failure during this phase\'s geometry UAT',
-    );
-    expect(
       find.descendant(of: surface, matching: find.byKey(kSummonHandleKey)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: surface, matching: find.byType(Expanded)),
       findsOneWidget,
     );
 
@@ -490,22 +500,100 @@ void main() {
     // rather than trusted from the arithmetic — this is the join between
     // `summonSurfaceContentHeight` and what is actually laid out.
     final content = t.getRect(
-      find.descendant(of: surface, matching: find.byType(Expanded)),
+      find.descendant(of: surface, matching: find.byType(Expanded)).first,
     );
     expect(
       content.height,
       closeTo(
         summonSurfaceHeightFor(
-              SummonSurfaceKind.trackpad,
+              kind,
               availableOf(size: kRefSize, top: kRefTop, bottom: kRefBottom),
             ) -
             kSummonHairline -
             kSummonHandleBandHeight,
         0.01,
       ),
-      reason: 'the rendered empty region IS height - 1 - 48; if the hairline '
-          'stops costing its 1dp of layout, Phases 14 and 15 inherit a box a '
-          'pixel taller than the number they were handed',
+      reason: 'the rendered content region IS height - 1 - 48; if the hairline '
+          'stops costing its 1dp of layout, the content inherits a box a pixel '
+          'taller than the number it was handed',
+    );
+    return content;
+  }
+
+  testWidgets(
+      'D-13-08: the raised KEYBOARD surface is still EMPTY — its only '
+      'descendants are the 48dp handle band and an empty expanded region',
+      (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    await pumpShell(t, nav: nav);
+    await raiseAndLand(t, kSummonKeyboardIconKey);
+
+    final surface = find.byKey(kSummonSurfaceKey);
+    expect(
+      find.descendant(of: surface, matching: find.byType(Text)),
+      findsNothing,
+      reason: 'no empty-state heading, body, hint or debug height readout. The '
+          'emptiness is no longer the deliverable it was in Phase 13 — it is '
+          'now PHASE 15\'S SLOT — but the ban survives the handover: a '
+          'placeholder shipped in the meantime is a string that exists in '
+          'order to be deleted, and this half is what catches it',
+    );
+    expect(
+      find.descendant(of: surface, matching: find.byType(Expanded)),
+      findsOneWidget,
+      reason: 'one expanded region, still holding nothing. The trackpad half '
+          'below asserts the opposite for its own kind',
+    );
+
+    expectHandleBandGeometry(t, kind: SummonSurfaceKind.keyboard);
+  });
+
+  testWidgets(
+      'SURF-01 / UI-SPEC E1: the raised TRACKPAD surface is POPULATED — the '
+      'content box holds the pad above a 56dp L/M/R bar and nothing else',
+      (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    await pumpShell(t, nav: nav);
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+
+    final surface = find.byKey(kSummonSurfaceKey);
+    expect(
+      find.descendant(of: surface, matching: find.byKey(kSummonTrackpadPadKey)),
+      findsOneWidget,
+      reason: 'the shared TrackpadCore, mounted by a third parent — cursor '
+          'parity with the full screen is by construction, so a MISSING pad is '
+          'the only way this claim fails',
+    );
+    expect(
+      find.descendant(
+        of: surface,
+        matching: find.byKey(kSummonTrackpadButtonsKey),
+      ),
+      findsOneWidget,
+      reason: 'omitting the L/M/R bar would make SC1 unsatisfiable: middle '
+          'click has no gesture anywhere in the app, so this bar is its ONLY '
+          'route (D-14-01)',
+    );
+
+    final content = expectHandleBandGeometry(
+      t,
+      kind: SummonSurfaceKind.trackpad,
+    );
+    final buttons = t.getRect(find.byKey(kSummonTrackpadButtonsKey));
+    expect(
+      buttons.height,
+      closeTo(kTrackpadButtonsBarHeight, 0.01),
+      reason: 'the retiring window\'s 56, not the full screen\'s 64 (D-14-01) '
+          '— fixed, so it never absorbs a clamp',
+    );
+    expect(
+      t.getRect(find.byKey(kSummonTrackpadPadKey)).height,
+      closeTo(content.height - kTrackpadButtonsBarHeight, 0.01),
+      reason: 'the pad takes the content box MINUS the fixed bar and nothing '
+          'else sits between them — no hint row, no hairline, no header '
+          '(14-UI-SPEC E1 populated + § Non-Goals)',
     );
   });
 
@@ -556,10 +644,20 @@ void main() {
       t,
       nav: nav,
       body: Scaffold(
-        body: Center(
-          child: GestureDetector(
-            onTap: () => bodyTaps++,
-            child: const Text(kHarnessRootText),
+        // TOP-aligned, not centred (14-01). The target only has to be OUTSIDE
+        // the raised surface for this case to mean anything, and a centred one
+        // was only just outside at Phase 13's 280dp slab: D-14-02's 336 moved
+        // the surface's top edge 56dp up and swallowed it, failing the guard
+        // below for a reason that has nothing to do with hit-testing. Anchored
+        // to the top it is unambiguously clear of any plausible surface
+        // height, so the case keeps testing what it is named for.
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: GestureDetector(
+              onTap: () => bodyTaps++,
+              child: const Text(kHarnessRootText),
+            ),
           ),
         ),
       ),
