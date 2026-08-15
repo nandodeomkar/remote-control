@@ -31,8 +31,7 @@ and is repeated only so a planner does not re-open it.
 
 ### The inherited verdict
 
-- **D-14-00: RET-03 is SATISFIED on hardware. Do not re-derive it, and do not
-  write a plan task that re-asks it.** Plan 13-10's UAT put the raised surface
+- **D-14-00: RET-03 is SATISFIED on hardware. Do not re-derive it, and do not write a plan task that re-asks it.** Plan 13-10's UAT put the raised surface
   on the owner's real device (v1.7.0 release build, 576x1280) and recorded two
   separate answers: the raised trackpad reads as **better** than the
   `FloatingTrackpadWindow` it replaces (the 3dp deficit "does not read as a
@@ -90,8 +89,7 @@ and is repeated only so a planner does not re-open it.
 
 ### The drag-lock signal
 
-- **D-14-05: An inline "Drag locked" pill in the handle band's RIGHT dead
-  width** — the `FloatingTrackpadWindow` `_header()` pattern
+- **D-14-05: An inline "Drag locked" pill in the handle band's RIGHT dead width** — the `FloatingTrackpadWindow` `_header()` pattern
   (`floating_trackpad_window.dart:258-272`), not the full screen's top-centre
   overlay. It rides the same `ValueNotifier<bool>` `TrackpadCore` already drives
   via `onDragLockChanged`, so the rebuild is localised and the pad never sees it.
@@ -132,7 +130,7 @@ and is repeated only so a planner does not re-open it.
   now 231dp, and a full-width tap band would be SUM-06's failure mode arriving
   through the front door instead of the gesture arena.
 
-- **D-14-10: Semantics is `button: true` + a tap action**, keeping the existing
+- **D-14-10 — Semantics is `button: true` + a tap action**, keeping the existing
   `kSummonHandleLabel = 'Dismiss'`. TalkBack announces "Dismiss, button" and a
   double-tap fires it — the most discoverable form on a linear sweep, and SC4
   becomes a direct falsifiable read (`SemanticsAction.tap` present on the node).
@@ -166,8 +164,7 @@ and is repeated only so a planner does not re-open it.
   `_fromKind`/`_toKind`, in the one place 13-03 worked hardest to keep to one
   motion.
 
-- **D-14-14: SAFE-02 rides an EXPLICIT seam, even though `dispose()` would
-  cover it.** Add `TrackpadCoreState.dismissed()`, wired from the shell's
+- **D-14-14: SAFE-02 rides an EXPLICIT seam, even though `dispose()` would cover it.** Add `TrackpadCoreState.dismissed()`, wired from the shell's
   `onSurfaceDismissed`, sharing **one idempotent private flush** with
   `dispose()` so it can never double-send. It is true that with D-14-12's
   unmount-at-animation-end, `dispose()`'s existing flush
@@ -179,8 +176,7 @@ and is repeated only so a planner does not re-open it.
   gesture time rather than 150ms later. **Do not rely on
   `TrackpadDriver.dispose()` — it deliberately sends nothing.**
 
-- **D-14-15: Two live `TrackpadCore`s are allowed and need no special
-  handling.** Until Phase 17 makes the bar icon selected-and-inert on the screen
+- **D-14-15: Two live `TrackpadCore`s are allowed and need no special handling.** Until Phase 17 makes the bar icon selected-and-inert on the screen
   you are on, the trackpad can be raised while standing on the full Trackpad
   screen. This is provably harmless: `keepAwake` is ref-counted
   (`widgets/keep_awake.dart`), and each core owns its own `GestureClassifier`

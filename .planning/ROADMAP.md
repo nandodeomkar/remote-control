@@ -173,7 +173,25 @@ Plans:
   5. On the owner's device the full Trackpad screen is still a noticeably larger, more precise cursor surface than the raised one — the reason its hub tile survives
 
 **Research**: not needed — the gesture rule is already recorded and implemented in this codebase (`floating_trackpad_window.dart:6-8, 16-23`), and `TrackpadCoreState.dismissed()` mirrors an existing method shape
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 14-01-PLAN.md — TRACER: fill the slab with the real trackpad, grow `kSummonTrackpadHeight` 280 → 336 to protect the 231dp pad, and repair the assertions that change falsifies (SURF-01, RET-03)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 14-02-PLAN.md — SAFE-02: `TrackpadCoreState.dismissed()` sharing one idempotent flush with `dispose()`, wired to the dismiss seam; CR-2's stale pill and the Presenter's keep-awake hold (SAFE-02)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 14-03-PLAN.md — the 48dp handle becomes a dismiss route as a sibling recognizer, plus the inline drag-lock pill in the band's dead width (SUM-05)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 14-04-PLAN.md — SUM-06's two 30× gesture tests, the source guard against a future ancestor recognizer, and the hardware checkpoint (SUM-06)
+
 **UI hint**: yes
 
 **Notes the plan must carry:**

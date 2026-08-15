@@ -2,19 +2,19 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: The Summon Bar
-current_phase: 13
-current_phase_name: Summon Shell & Bar
-status: phase-complete
-stopped_at: Phase 14 UI-SPEC approved
-last_updated: "2026-08-15T09:52:57.521Z"
+current_phase: 14
+current_phase_name: Raised Trackpad
+status: Ready to execute
+stopped_at: Phase 14 planned — 4 plans, verification passed
+last_updated: "2026-08-15T12:37:01.092Z"
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 10
+  total_plans: 14
   completed_plans: 10
-  percent: 100
+  percent: 17
 last_activity: 2026-08-15
-last_activity_desc: "Phase 14 (Raised Trackpad) UI design contract approved — 14-UI-SPEC.md written and verified 6/6 (5 PASS, 1 non-blocking Spacing FLAG, since applied). Zero new tokens, glyphs, packages or measurements: the phase re-composes shipped widgets into the slab Phase 13 left empty. Four conflicts resolved that no upstream doc names — CR-1 (40dp L/M/R buttons, knowing exception + one UAT line), CR-2 (a real defect: a stale 'Drag locked' pill survives a swap-back; the shared flush must route through TrackpadDriver.reset()), CR-3 (pill fits the dead width with no FittedBox; pill tests must drive 411dp), CR-4 (pad is the first flexible child above a fixed 56dp bar — assert contentHeight − 56 > 0). UI-consideration probe: 18 applicable, 18 resolved explicit, 0 unresolved, after correcting the classifier's spurious form/list-collection tags on the gesture surfaces. Before that: Phase 14 context gathered — 14-CONTEXT.md, 16 decisions across four areas. Headline: the L/M/R bar rides the raised surface (middle click has no gesture), so kSummonTrackpadHeight grows 280 → 336 to protect the 231dp of pad the owner judged on hardware. RET-03 is inherited SATISFIED and must not be re-derived. Two stale upstream claims corrected in CONTEXT (ROADMAP's 363px pad figure; the deferred SafeArea GAP item). Before that: Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps), all six hardware UAT items observed and no constant tuned. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable)"
+last_activity_desc: "Phase 14 (Raised Trackpad) PLANNED — 4 plans, 4 serial waves, tracer-first (14-01 leads with a type=tracer slice). Research deliberately SKIPPED per ROADMAP ('the gesture rule is already recorded and implemented in this codebase'), so there is no 14-RESEARCH.md and no 14-VALIDATION.md; validation requirements were authored directly into task acceptance_criteria and must_haves instead. Wave split: 14-01 surface mounts and drives the cursor (SURF-01, RET-03) — kSummonTrackpadHeight 280 → 336; 14-02 the dismiss flush (SAFE-02) — TrackpadCoreState.dismissed() sharing one idempotent private flush with dispose(); 14-03 the 48dp handle and drag-lock pill (SUM-05); 14-04 the 30x gesture loops plus a source-scanning gesture-ancestor guard (SUM-06), ending in a blocking hardware checkpoint. Plan-checker passed on iteration 2: iteration 1 returned 2 blockers + 7 warnings, all fixed with no regressions. The substantive blocker was that the ancestor guard scanned only TrackpadCore-mounting files, so summon_surface.dart — the exact file where 14-01 inserts the Expanded, and where an ancestor GestureDetector would silently nudge the PC cursor — was never scanned; the guard now walks the full mount chain (TrackpadCore/SummonTrackpad/SummonSurface) with a doubled negative control. Gates: 5/5 requirements, 17/17 CONTEXT decisions. Two planning-tool hazards hit and worked around: the decision-coverage parser is single-line and silently failed on 5 wrapped/second-colon D-NN bullets (reformatted in 14-CONTEXT.md, presentational only — it then revealed a REAL gap, D-14-00 uncited in any scanned surface, now cited in 14-01's must_haves), and state.planned-phase again wrote only total_plans while silently rewriting percent, leaving status/Current Position to be hand-edited. Before that: Phase 14 UI design contract approved — 14-UI-SPEC.md written and verified 6/6 (5 PASS, 1 non-blocking Spacing FLAG, since applied). Zero new tokens, glyphs, packages or measurements: the phase re-composes shipped widgets into the slab Phase 13 left empty. Four conflicts resolved that no upstream doc names — CR-1 (40dp L/M/R buttons, knowing exception + one UAT line), CR-2 (a real defect: a stale 'Drag locked' pill survives a swap-back; the shared flush must route through TrackpadDriver.reset()), CR-3 (pill fits the dead width with no FittedBox; pill tests must drive 411dp), CR-4 (pad is the first flexible child above a fixed 56dp bar — assert contentHeight − 56 > 0). UI-consideration probe: 18 applicable, 18 resolved explicit, 0 unresolved, after correcting the classifier's spurious form/list-collection tags on the gesture surfaces. Before that: Phase 14 context gathered — 14-CONTEXT.md, 16 decisions across four areas. Headline: the L/M/R bar rides the raised surface (middle click has no gesture), so kSummonTrackpadHeight grows 280 → 336 to protect the 231dp of pad the owner judged on hardware. RET-03 is inherited SATISFIED and must not be re-derived. Two stale upstream claims corrected in CONTEXT (ROADMAP's 363px pad figure; the deferred SafeArea GAP item). Before that: Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps), all six hardware UAT items observed and no constant tuned. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable)"
 ---
 
 > ✅ **2026-08-08 — THE 100% IS NOW REAL.** It stopped being a file count on
@@ -43,11 +43,15 @@ all 12 phase directories at `milestones/v1.0-phases/`.
 
 ## Current Position
 
-Phase: 13 (Summon Shell & Bar) — ✅ COMPLETE and VERIFIED (2026-08-15)
-Plan: 10 of 10 complete (13-01 … 13-10)
-Status: Phase 13 closed. Next: Phase 14 (Raised Trackpad).
-Verdict: `13-VERIFICATION.md` — **passed with concerns**, 10/10 requirements, 5/5 success
-criteria, **0 blocking gaps**. Suites re-run by the verifier rather than quoted: 991 green,
+Phase: 14 (Raised Trackpad) — PLANNED, ready to execute (2026-08-15)
+Plan: 0 of 4 complete (14-01 … 14-04), 4 serial waves
+Status: Phase 14 planned. Next: `/gsd-execute-phase 14`.
+Verdict: plan-checker passed on iteration 2 — 2 blockers and 7 warnings from iteration 1 all
+fixed, no regressions. Gates: 5/5 requirements covered, 17/17 CONTEXT decisions covered.
+
+Prior: Phase 13 (Summon Shell & Bar) — ✅ COMPLETE and VERIFIED (2026-08-15). 10 of 10 plans.
+`13-VERIFICATION.md` — **passed with concerns**, 10/10 requirements, 5/5 success criteria,
+**0 blocking gaps**. Suites re-run by the verifier rather than quoted: 991 green,
 `flutter analyze` clean.
 
 **All six hardware UAT items observed, and NOT ONE CONSTANT WAS TUNED** — six values shipped
