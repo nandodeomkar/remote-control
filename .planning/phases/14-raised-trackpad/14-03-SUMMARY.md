@@ -251,6 +251,11 @@ None - no external service configuration required.
 - **A note for anyone touching the band's composition:** `summon_shell_test.dart` now locates the surface's content region by *excluding* the band. If the band's internals change again, that helper is the join to check first.
 - **No blockers.**
 
+## Self-Check: PASSED
+
+All four modified source files exist on disk, all five task commits plus the docs
+commit resolve in `git log --all`, and the working tree is clean.
+
 ---
 *Phase: 14-raised-trackpad*
 *Completed: 2026-08-15*
