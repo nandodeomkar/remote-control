@@ -107,27 +107,45 @@ const double kSummonIconPairWidth =
 //
 // HONESTY ABOUT THE NUMBERS: every constant above is REAL — it is what the
 // chrome actually lays out with, and each is fixed by 13-UI-SPEC. The two
-// numbers below are NOT. They are declared design choices tuned on hardware at
-// this phase's UAT (D-13-09, D-13-14), and a later reader must not treat them
-// as arithmetic and go looking for the formula that produced them. There is no
-// such formula. What IS arithmetic is the clamp they pass through —
-// [summonSurfaceHeight] — and that is shared by both.
+// numbers below are NOT. They are declared design choices (D-13-09, D-13-14),
+// and a later reader must not treat them as arithmetic and go looking for the
+// formula that produced them. There is no such formula. What IS arithmetic is
+// the clamp they pass through — [summonSurfaceHeight] — and that is shared by
+// both. Phase 13's hardware UAT tuned NEITHER of them; the trackpad number was
+// later superseded by D-14-02 for the reason its doc comment gives.
 
 /// The raised trackpad surface's height — a **design choice**, not a derived
-/// number (D-13-14).
+/// number (D-13-14, superseded to 336 by D-14-02).
 ///
-/// 280 is what "standard Android IME height" means, which is the sizing the
-/// owner asked for in preference to a screen fraction. Clamped to `available`
-/// by [summonSurfaceHeight]; never a per-surface formula.
+/// 336 means **the pad the owner approved, plus its chrome**:
 ///
-/// **CR-3, the number Phase 14 inherits.** The 48dp handle band and the 1px
-/// rule cost the pad `280 - 1 - 48 = 231dp` of content, against the retiring
-/// `FloatingTrackpadWindow`'s **234dp** of pad on the reference device. At this
-/// starting constant the raised trackpad is therefore **3dp behind the
-/// affordance it replaces** — that is RET-03's input, it is a one-constant
-/// change, and it is tuned at this phase's UAT. Record the tuned value there so
-/// Phase 14 inherits a fact rather than an assumption.
-const double kSummonTrackpadHeight = 280;
+/// ```
+/// 336 = 48 + 1 + 231 + 56
+///     = handle band + top rule + pad + L/M/R button bar
+/// ```
+///
+/// **231 is the load-bearing number here, not 336.** It is the only figure in
+/// this whole geometry that a human judged on real hardware — plan 13-10's UAT
+/// ran on the owner's device at exactly this pad height and came back "looks
+/// good" with no tuning requested (`13-UAT-RECORD.md:109-116`). D-14-01 then
+/// put the L/M/R `MouseButtonsBar` on the raised surface, because middle click
+/// has no gesture anywhere in the app and omitting the bar makes SURF-01
+/// unsatisfiable. Spending 56 of the validated 231 on that bar would have
+/// silently invalidated the one fact Phase 14 was told to inherit, so the BOX
+/// grew instead of the pad shrinking. 336 is what fell out: on the 4dp grid
+/// (84 x 4) and 2dp under the retiring `FloatingTrackpadWindow` card's 338dp
+/// total, with the same internal split.
+///
+/// **RET-03 is SATISFIED — do not re-open it, and do not put it on a UAT
+/// script.** The owner confirmed on hardware that the full Trackpad screen
+/// remains the clearly larger, more precise surface
+/// (`13-UAT-RECORD.md:118-123`). At 231dp of raised pad against the full
+/// screen's ~655dp the ratio is ~2.8x, so SC5 is arithmetic over these
+/// constants plus that inherited verdict, never a fresh question.
+///
+/// Clamped to `available` by [summonSurfaceHeight]; never a per-surface
+/// formula, never a per-pad clamp.
+const double kSummonTrackpadHeight = 336;
 
 /// The raised keyboard surface's height — a **design choice**, not a derived
 /// number (D-13-14).

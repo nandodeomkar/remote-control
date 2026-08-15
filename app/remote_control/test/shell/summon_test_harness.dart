@@ -20,6 +20,8 @@
 // transitive (not direct) dependency, hence the file-scoped ignore.
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +29,8 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
+
+import 'package:remote_protocol/remote_protocol.dart';
 
 import 'package:remote_control/net/connection_providers.dart';
 import 'package:remote_control/net/connection_service.dart';
@@ -81,6 +85,14 @@ class FakePrefsKv implements PrefsKv {
 /// A `ConnectionService` with a settable [authed] flag, so a suite can drive
 /// `connectionStatusProvider` between connected and disconnected without a
 /// socket. Harvested from `bubble_scaffold_test.dart:65-81`.
+///
+/// The three recorder lists below are harvested VERBATIM from
+/// `trackpad_core_test.dart:67-87`, where they capture the hot path and the
+/// CR-01 dispose flush. They live here because Phase 14 mounts the real
+/// trackpad inside the real shell: `test/shell/summon_trackpad_test.dart`
+/// reads [moves] for SURF-01's end-to-end claim and [reliable] for the
+/// middle-click claim, and plans 14-02 and 14-04 read [reliable] for the
+/// SAFE-02 dismiss flush and [moves] for the 30x SUM-06 loops.
 class RecordingService extends ConnectionService {
   /// Creates the double over in-memory stores.
   RecordingService()
@@ -88,7 +100,26 @@ class RecordingService extends ConnectionService {
           store: DeviceStore(secure: FakeSecureKv(), prefs: FakePrefsKv()),
         );
 
+  /// Every volatile cursor delta the driver sent, in order.
+  final List<(double, double)> moves = [];
+
+  /// Every volatile scroll delta the driver sent, in order.
+  final List<(double, double)> scrolls = [];
+
+  /// Every reliable message the surface sent, in order (clicks, drag ends).
+  final List<RemoteMessage> reliable = [];
+
+  /// Pings [changes] so a widget watching `connectionStatusProvider`
+  /// re-snapshots on the next pump. The base class's own notifier is private
+  /// and only the real transport paths fire it, so a double that flips
+  /// [authed] by hand needs its own ping — see [setAuthed].
+  final StreamController<void> _pings = StreamController<void>.broadcast();
+
   /// Flips both [isAuthed] and [chipStatus].
+  ///
+  /// Prefer [setAuthed] when the flip happens AFTER the first pump: assigning
+  /// this field alone changes what the getters report but notifies nobody, so
+  /// a mounted `connectionStatusProvider` watcher keeps its stale snapshot.
   bool authed = false;
 
   @override
@@ -97,6 +128,25 @@ class RecordingService extends ConnectionService {
   @override
   ChipStatus get chipStatus =>
       authed ? ChipStatus.connected : ChipStatus.disconnected;
+
+  @override
+  Stream<void> get changes => _pings.stream;
+
+  /// Flips [authed] and pings [changes] in one step, so the next pump rebuilds
+  /// every value-equal status watcher.
+  void setAuthed(bool value) {
+    authed = value;
+    if (!_pings.isClosed) _pings.add(null);
+  }
+
+  @override
+  void sendMove(double dx, double dy) => moves.add((dx, dy));
+
+  @override
+  void sendScroll(double dx, double dy) => scrolls.add((dx, dy));
+
+  @override
+  void sendReliable(RemoteMessage msg) => reliable.add(msg);
 }
 
 /// Counts every route mutation the `Navigator` performs, so a test can assert

@@ -1,15 +1,35 @@
-/// The raised surface slab — **empty on purpose** (13-02, SUM-01, SUM-02,
-/// SUM-03, D-13-07, D-13-08, 13-UI-SPEC § Geometry → The raised surface).
+/// The raised surface slab (13-02, 14-01, SUM-01, SUM-02, SUM-03, SURF-01,
+/// D-13-07, D-13-08, D-14-02, 13-UI-SPEC § Geometry → The raised surface,
+/// 14-UI-SPEC § Geometry → The composition).
 ///
 /// A [kSurface] slab with a square 1px [kHairline] top rule, holding the 48dp
-/// handle band above an empty expanded region. **Its emptiness is the
-/// deliverable** (D-13-08): no placeholder label, no hint, no illustration, no
-/// debug height readout. An empty-state sentence would be the only string in
-/// the phase that ships in order to be deleted, and it is precisely the kind of
-/// throwaway artefact that can confuse a failure during the geometry UAT this
-/// phase exists to run. Empty *is* the populated state here; Phases 14 and 15
-/// fill the expanded region through the inherited content box
-/// [summonSurfaceContentHeight].
+/// handle band above the content box [summonSurfaceContentHeight] yields.
+///
+/// # Phase 14 fills the trackpad branch
+///
+/// The expanded region is no longer empty for [SummonSurfaceKind.trackpad]: it
+/// holds [SummonTrackpad] — the pad plus its 56dp L/M/R bar. **The paragraph
+/// below stays true for the keyboard kind only**, where Phase 15 fills the
+/// same slot. The slab itself does not fork: one widget, one height from the
+/// one shared derivation, a branch on [SummonSurface.kind] and nothing else.
+///
+/// Phase 13's emptiness rationale, still binding for the keyboard kind: **its
+/// emptiness was the deliverable** (D-13-08) — no placeholder label, no hint,
+/// no illustration, no debug height readout. An empty-state sentence would be
+/// the only string in the phase that ships in order to be deleted, and it is
+/// precisely the kind of throwaway artefact that can confuse a failure during
+/// the geometry UAT that phase existed to run.
+///
+/// # This widget owns the drag-lock notifier
+///
+/// [TrackpadCore.dragLock] is a **required** parameter, and 14-UI-SPEC
+/// § Geometry rule 4 puts ownership on the widget that mounts both the band
+/// and the content — which is this one. The `ValueNotifier<bool>` is created
+/// in `initState`, disposed in `dispose`, passed DOWN to [SummonTrackpad]
+/// (which forwards it to the core that drives it) and, from plan 14-03,
+/// ACROSS to the handle band's pill (which reads it). That is what keeps the
+/// pill's rebuild localised so the pad's `Listener` subtree never rebuilds off
+/// drag-lock.
 ///
 /// The surface has no loading state (its height is computed synchronously from
 /// the ancestor metrics and it awaits nothing — the 200ms translate is motion
@@ -51,6 +71,7 @@ library;
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
+import '../trackpad/summon_trackpad.dart';
 import 'summon_geometry.dart';
 import 'summon_handle.dart';
 import 'summon_scope.dart';
@@ -60,13 +81,13 @@ import 'summon_scope.dart';
 const Key kSummonSurfaceKey = Key('summon-surface');
 
 /// The raised surface. See the library doc for the contract.
-class SummonSurface extends StatelessWidget {
+class SummonSurface extends StatefulWidget {
   /// Which surface this is.
   ///
-  /// Both kinds render identically in Phase 13 — the difference is the height
-  /// the shell hands over. The field is carried now because Phases 14 and 15
-  /// branch their content on it, and because a test that asserts geometry per
-  /// surface needs the slab to know which one it is.
+  /// The difference is the height the shell hands over AND, since Phase 14,
+  /// the content: [SummonSurfaceKind.trackpad] fills the expanded region with
+  /// [SummonTrackpad], every other kind keeps Phase 13's empty region until
+  /// Phase 15 fills it.
   final SummonSurfaceKind kind;
 
   /// The slab's height, from the shell's [summonSurfaceHeight] — the one shared
@@ -82,16 +103,38 @@ class SummonSurface extends StatelessWidget {
   });
 
   @override
+  State<SummonSurface> createState() => _SummonSurfaceState();
+}
+
+class _SummonSurfaceState extends State<SummonSurface> {
+  /// The parent-owned drag-lock handle — see the library doc. Created here,
+  /// disposed here, passed DOWN only.
+  late final ValueNotifier<bool> _dragLock;
+
+  @override
+  void initState() {
+    super.initState();
+    _dragLock = ValueNotifier<bool>(false);
+  }
+
+  @override
+  void dispose() {
+    _dragLock.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MediaQuery.removePadding(
       context: context,
       removeBottom: true,
       child: SizedBox(
         key: kSummonSurfaceKey,
-        height: height,
+        height: widget.height,
         width: double.infinity,
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
+        // NOT const since Phase 14: the subtree now holds the live trackpad.
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
             color: kSurface,
             border: Border(
               top: BorderSide(color: kHairline, width: kSummonHairline),
@@ -105,11 +148,18 @@ class SummonSurface extends StatelessWidget {
           // phases were handed, and the handle band sits under the rule instead
           // of below it.
           child: Padding(
-            padding: EdgeInsets.only(top: kSummonHairline),
+            padding: const EdgeInsets.only(top: kSummonHairline),
             child: Column(
               children: [
-                SummonHandle(),
-                Expanded(child: SizedBox.shrink()),
+                const SummonHandle(),
+                // The one branch. The trackpad's content is a SIBLING below
+                // the band, never an ancestor of it — the pad's raw `Listener`
+                // must never sit under a gesture recognizer (SUM-06).
+                Expanded(
+                  child: widget.kind == SummonSurfaceKind.trackpad
+                      ? SummonTrackpad(dragLock: _dragLock)
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
           ),
