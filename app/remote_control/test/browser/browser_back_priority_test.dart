@@ -56,18 +56,17 @@ class _BmService extends RecordingService {
   /// The parked tab list.
   TabsSnapshot? parkedTabs;
 
-  /// Every reliable message the screen sent, so a case can prove the folder
-  /// walk stayed local (D-06 — nothing crosses the wire).
-  final List<RemoteMessage> reliable = [];
+  // `reliable` — every message the screen sent, so a case can prove the folder
+  // walk stayed local (D-06, nothing crosses the wire) — and its
+  // `sendReliable` override moved UP into `RecordingService` in 14-01, where
+  // the shell suites share them. Redeclaring them here would shadow the
+  // inherited pair for no gain.
 
   @override
   BookmarksSnapshot? get bookmarksSnapshot => parkedBm;
 
   @override
   TabsSnapshot? get tabsSnapshot => parkedTabs;
-
-  @override
-  void sendReliable(RemoteMessage msg) => reliable.add(msg);
 }
 
 /// One locked root holding two links — the smallest tree with a real subfolder

@@ -17,6 +17,28 @@
 //     discriminates against spending the owner's hardware-judged 231dp on the
 //     new button bar — the exact regression D-14-02 grew the constant to
 //     prevent, and one that is invisible without a measured assertion.
+//  3. D-14-01 / SC1 — tapping `M` on the raised bar puts exactly ONE
+//     `ClickMsg(button: 'middle')` on the reliable channel. It discriminates
+//     against dropping the bar from this surface, which is tempting because it
+//     costs 56dp of a slab whose pad is the protected number — and which would
+//     make SC1 unsatisfiable, because a tap is left click and a two-finger tap
+//     is right click (`gesture_classifier.dart:85-87`), so this bar is the
+//     app's ONLY middle-click route. "Exactly one" also catches a
+//     click-on-down bar that ALSO fires on up.
+//  4. UI-SPEC E1/E4/E5 `error` + § offline behaviour — with the PC away the pad
+//     renders `Not connected` and the L/M/R buttons render their muted,
+//     non-interactive state; reconnecting the PC swaps the hint back. Nothing
+//     in the surface paints `kError` while disconnected. It discriminates
+//     against the two wrong readings of a disconnected PC: treating it as an
+//     ERROR (red), and treating it as nothing at all (a live-looking pad that
+//     silently drops every frame).
+//  5. UI-SPEC E1/E4/E5 `loading` rows + D-14-03 + D-14-04 + § Non-Goals — the
+//     deliberate absences, asserted in one place because a missing absence is
+//     invisible by definition. No spinner or progress bar, no `AnimatedOpacity`
+//     (which is how a "dimmed pending" variant would arrive), no connection
+//     chrome, and no `IconButton` — the last being D-14-03's check, since both
+//     floating affordances the retiring window carried (the pointer-speed tune
+//     button and the open-full shortcut) are `IconButton`s.
 //
 // ── WHY CURSOR PARITY IS NOT RE-TESTED HERE ────────────────────────────────
 //
@@ -42,12 +64,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:remote_protocol/remote_protocol.dart';
+
+import 'package:remote_control/screens/connection_copy.dart';
 import 'package:remote_control/shell/summon_bar.dart';
 import 'package:remote_control/shell/summon_geometry.dart';
 import 'package:remote_control/shell/summon_icon_button.dart';
 import 'package:remote_control/shell/summon_scope.dart';
 import 'package:remote_control/shell/summon_surface.dart';
+import 'package:remote_control/theme/tokens.dart';
 import 'package:remote_control/trackpad/summon_trackpad.dart';
+import 'package:remote_control/widgets/connection_header.dart';
 
 import 'summon_test_harness.dart';
 
@@ -181,4 +208,185 @@ void main() {
           'validated measurement in the phase',
     );
   });
+
+  testWidgets(
+      'D-14-01/SC1: the M button is the app\'s ONLY middle-click route, and '
+      'one tap sends exactly one ClickMsg(middle) on the reliable channel',
+      (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+
+    await t.tap(
+      find.descendant(
+        of: find.byKey(kSummonTrackpadButtonsKey),
+        matching: find.text('M'),
+      ),
+    );
+    await t.pump();
+
+    final middles = service.reliable
+        .whereType<ClickMsg>()
+        .where((m) => m.button == 'middle')
+        .toList();
+    expect(
+      middles.length,
+      1,
+      reason: 'D-14-01\'s decisive fact: a tap on the pad is a LEFT click and '
+          'a two-finger tap is a RIGHT click (gesture_classifier.dart:85-87), '
+          'so no gesture anywhere in the app produces a middle click. This bar '
+          'is the only route, and omitting it from the raised surface makes '
+          'SC1 ("left/middle/right behave exactly as on the full Trackpad '
+          'screen") unsatisfiable. Exactly ONE, not merely non-empty: the bar '
+          'is click-on-DOWN for benchmark feel, so a second send on tap-up '
+          'would double every click the owner makes on the PC',
+    );
+  });
+
+  testWidgets(
+      'UI-SPEC E4/E5 error: a disconnected PC is STATE, not an error — the pad '
+      'reads "Not connected", the buttons mute, and nothing paints kError',
+      (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+
+    final surface = find.byKey(kSummonSurfaceKey);
+    expect(
+      find.descendant(
+        of: surface,
+        matching: find.text(kTrackpadHintNotConnected),
+      ),
+      findsOneWidget,
+      reason: 'the disconnected surface says so, once, in the pad\'s own hint '
+          '— TrackpadCore already renders this and the raised mount adds no '
+          'second announcement (D-14-04)',
+    );
+    final middleLabel = find.descendant(
+      of: find.byKey(kSummonTrackpadButtonsKey),
+      matching: find.text('M'),
+    );
+    expect(
+      t.widget<Text>(middleLabel).style?.color,
+      kMuted,
+      reason: 'MUTED: the gated bar is the same all-muted treatment both '
+          'existing mounts already ship, driven by `enabled: authed`',
+    );
+
+    await t.tap(middleLabel);
+    await t.pump();
+    expect(
+      service.reliable.whereType<ClickMsg>(),
+      isEmpty,
+      reason: 'AND NON-INTERACTIVE, asserted behaviourally rather than by '
+          'colour alone: mouse_buttons.dart nulls every tap callback when '
+          '`enabled` is false. A bar that still fired while the PC was away '
+          'would queue clicks the owner never sees land',
+    );
+    expect(
+      find.descendant(of: surface, matching: find.byWidgetPredicate(_paintsError)),
+      findsNothing,
+      reason: '"MUTED, NOT RED." A PC that is off, asleep or on another network '
+          'is an ordinary state of this app, not a failure the user must act '
+          'on — kError here would cry wolf on the most common condition the '
+          'surface is in, and there is no next step to name (§ Copywriting → '
+          'No Destructive or Error Copy)',
+    );
+
+    service.setAuthed(true);
+    await t.pump();
+
+    expect(
+      find.descendant(of: surface, matching: find.text(kTrackpadHintAuthed)),
+      findsOneWidget,
+      reason: 'the hint is a two-valued read off the value-equal '
+          'connectionStatusProvider, taken at the CONTENT — if this half fails '
+          'while the first half passed, the surface rendered its disconnected '
+          'state once and then stopped listening',
+    );
+    expect(
+      find.descendant(
+        of: surface,
+        matching: find.text(kTrackpadHintNotConnected),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+      'D-14-03/D-14-04 + UI-SPEC E1/E4/E5 loading: the raised surface renders '
+      'NO spinner, no dimmed-pending variant, no connection chrome and no '
+      'floating affordance', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    final surface = find.byKey(kSummonSurfaceKey);
+
+    const absences = <Type, String>{
+      CircularProgressIndicator: 'the surface has NO loading state: its height '
+          'is computed synchronously from driven metrics and the content '
+          'mounts on the raise\'s first frame, awaiting nothing',
+      LinearProgressIndicator: 'same — and the 200ms raise is MOTION, which '
+          'must never be dressed as a loading affordance',
+      AnimatedOpacity: 'how a "dimmed pending" variant arrives. There is no '
+          'third rendering between connected and disconnected; reconnecting '
+          'renders exactly as disconnected (UI-SPEC E1 partial). It is also '
+          'a per-frame saveLayer over the trackpad\'s hot path, one of only '
+          'two real jank sources research P9 names',
+      ConnectionHeaderChip: 'D-14-04: the screen UNDERNEATH keeps its own chip '
+          '(nothing beneath reflows — SUM-02), and a second one here would '
+          'double its 500ms poll cadence for no new information',
+      ReconnectingBannerSlot: 'D-14-04: the shell already owns a top-anchored '
+          'banner slot, so one here is a third banner-shaped thing on one '
+          'screen',
+      IconButton: 'D-14-03: BOTH floating affordances the retiring window '
+          'carried — the pointer-speed tune button and the open-full shortcut '
+          '— are IconButtons. The raised surface is the quick-access pad and '
+          'the full Trackpad screen keeps the knobs, which is precisely the '
+          'distinction RET-03 was confirmed on. Sensitivity is a shared '
+          'provider, so tuning it on the full screen already applies here',
+    };
+
+    absences.forEach((type, why) {
+      expect(
+        find.descendant(of: surface, matching: find.byType(type)),
+        findsNothing,
+        reason: why,
+      );
+    });
+  });
+}
+
+/// True when [w] paints [kError] anywhere a reader would see it.
+///
+/// Written as a predicate over the widget tree rather than a golden, because
+/// the claim is "no element in this subtree is red", and a golden would also
+/// pass or fail on a hundred things this case is not about.
+bool _paintsError(Widget w) {
+  if (w is Text) return w.style?.color == kError;
+  if (w is Icon) return w.color == kError;
+  if (w is ColoredBox) return w.color == kError;
+  if (w is Container) {
+    return w.color == kError || _decorationPaintsError(w.decoration);
+  }
+  if (w is DecoratedBox) return _decorationPaintsError(w.decoration);
+  return false;
+}
+
+bool _decorationPaintsError(Decoration? d) {
+  if (d is! BoxDecoration) return false;
+  if (d.color == kError) return true;
+  final border = d.border;
+  return border is Border &&
+      <BorderSide>[border.top, border.right, border.bottom, border.left]
+          .any((side) => side.color == kError);
 }
