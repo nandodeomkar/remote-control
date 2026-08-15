@@ -126,6 +126,30 @@
 //     owner reads fine — the identical artefact as two previously-confirmed
 //     non-existent overflows in this project.
 //
+// Task 3 (14-03) pins the two claims the first two tasks can only assert one
+// state at a time:
+//
+// 17. D-14-06 THE TARGET NEVER MOVES — the 48x48 dismiss target is 48 on both
+//     axes and sits in the same place inside the band across three states:
+//     pill absent, pill present, and the keyboard kind's band, which receives
+//     a null notifier and is therefore Phase 13's inert composition still
+//     living in the tree. Its absolute rect is additionally identical across
+//     the two trackpad states. It discriminates against the layout that
+//     "obviously works" until drag-lock engages — a `Row` whose target is
+//     sized or positioned by what sits beside it, so the pill's arrival
+//     shoves it left. The failure mode is the user reaching for the handle
+//     MID-DRAG, when the pill is by definition present, and anything that
+//     shifts under the thumb at that moment is a mis-tap on the one safety
+//     affordance the whole SAFE-02 story rests on.
+// 18. CR-2 AT THE PIXEL — after raise, lock, swap away and swap back, no
+//     widget carrying the pill's key is in the tree. 14-02 could only assert
+//     this at the notifier; this is the rendered half. The composed defect it
+//     names: the pill lives in CHROME that survives a swap, while the core
+//     that owns the lock's truth unmounts at swap start — so without the
+//     shared flush routing through `reset()`, the returning pad would render
+//     a lock indicator for a PC button that was correctly released, to the
+//     one person who is looking at the laptop rather than the phone.
+//
 // ── WHY CURSOR PARITY IS NOT RE-TESTED HERE ────────────────────────────────
 //
 // SURF-01 says cursor input on the raised surface behaves exactly as it does
@@ -903,6 +927,125 @@ void main() {
           'non-existent overflows in this project',
     );
   });
+
+  testWidgets(
+      'D-14-06: the 48x48 dismiss target is IMMOVABLE — same size and same '
+      'place in the band with the pill absent, with it present, and on the '
+      'keyboard kind\'s pill-free band', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    final absentAbs = t.getRect(find.byKey(kSummonHandleTargetKey));
+    final absent = _targetInBand(t);
+
+    await engageDragLock(t);
+    expect(find.byKey(kSummonDragLockPillKey), findsOneWidget,
+        reason: 'the middle state must actually HAVE the pill, or the '
+            'comparison below is between two identical trees');
+    final presentAbs = t.getRect(find.byKey(kSummonHandleTargetKey));
+    final present = _targetInBand(t);
+
+    await swapAndLand(t, kSummonKeyboardIconKey);
+    final inertBand = _targetInBand(t);
+
+    // D-14-06's literal claim, across the two states the same surface can be
+    // in: the pill's arrival moves the target NOWHERE on screen.
+    for (final pair in <List<Rect>>[
+      [absentAbs, presentAbs],
+    ]) {
+      expect(pair[1].left, closeTo(pair[0].left, 0.01));
+      expect(pair[1].top, closeTo(pair[0].top, 0.01));
+      expect(pair[1].width, closeTo(pair[0].width, 0.01));
+      expect(pair[1].height, closeTo(pair[0].height, 0.01));
+    }
+
+    // The keyboard band is compared BAND-RELATIVE, and deliberately not by
+    // absolute rect: its surface is the 432dp one, not the 336dp one, so its
+    // band starts 96dp higher on screen. That difference is the shared
+    // height derivation doing its job and has nothing to do with the pill —
+    // asserting absolute equality there would be asserting that two surfaces
+    // of different heights begin at the same y, which is false by design and
+    // would make this case fail for a reason it is not about.
+    for (final pair in <List<Rect>>[
+      [absent, present],
+      [present, inertBand],
+    ]) {
+      expect(
+        pair[1].left,
+        closeTo(pair[0].left, 0.01),
+        reason: 'TWO EQUAL-FLEX Expanded siblings put the target at '
+            '[(W-48)/2, (W+48)/2] — the same interval Center produced in '
+            'Phase 13 — and an Expanded sizes from its CONSTRAINTS, never '
+            'from its child. A layout that let the pill contribute width '
+            'passes every other case in this file and shoves the dismiss '
+            'target left exactly when drag-lock is engaged, which is exactly '
+            'when the user reaches for it',
+      );
+      expect(pair[1].top, closeTo(pair[0].top, 0.01));
+      expect(pair[1].width, closeTo(pair[0].width, 0.01));
+      expect(pair[1].height, closeTo(pair[0].height, 0.01));
+    }
+
+    for (final rect in <Rect>[absent, present, inertBand]) {
+      expect(rect.width, closeTo(kSummonHandleBandHeight, 0.01));
+      expect(
+        rect.height,
+        closeTo(kSummonHandleBandHeight, 0.01),
+        reason: 'and it is still a REAL 48x48 box in every state, not an '
+            'icon-sized hit region — that is what an accessibility service '
+            'and a thumb both need (SUM-05, D-14-09)',
+      );
+    }
+  });
+
+  testWidgets(
+      'CR-2 AT THE PIXEL: raise -> drag-lock -> swap -> swap back leaves NO '
+      '"Drag locked" pill on the returning surface', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    await engageDragLock(t);
+    expect(find.byKey(kSummonDragLockPillKey), findsOneWidget,
+        reason: 'the precondition: a pill that was never up cannot go stale');
+
+    await swapAndLand(t, kSummonKeyboardIconKey); // trackpad leaves
+    await swapAndLand(t, kSummonTrackpadIconKey); // and comes back
+
+    expect(
+      find.byKey(kSummonDragLockPillKey),
+      findsNothing,
+      reason: 'THE RENDERED HALF of what 14-02 could only assert at the '
+          'notifier. The pill lives in CHROME that survives a swap, while the '
+          'core owning the lock\'s truth unmounts at swap START (D-14-13), so '
+          'the two halves are separable: without the shared flush routing '
+          'through TrackpadDriver.reset(), the returning pad would render '
+          '"Drag locked" over a PC whose button was correctly released. That '
+          'indicator exists precisely BECAUSE the owner is looking at the '
+          'laptop and cannot see the button — a lying one converts an '
+          'invisible hazard into a confidently mis-signalled one',
+    );
+  });
+}
+
+/// The dismiss target's rect expressed **relative to the band that holds it**.
+///
+/// Band-relative because the three states this file compares do not all live
+/// on the same surface: the keyboard kind's band rides a 432dp slab against
+/// the trackpad's 336dp one, so its absolute `top` differs by design. What
+/// D-14-06 actually claims — the pill occupies dead width and can neither
+/// displace nor resize the target — is a claim about the target's place
+/// INSIDE the band, and this is that number.
+Rect _targetInBand(WidgetTester t) {
+  final band = t.getRect(find.byKey(kSummonHandleKey));
+  return t.getRect(find.byKey(kSummonHandleTargetKey)).shift(-band.topLeft);
 }
 
 /// True when [w] paints [kError] anywhere a reader would see it.
