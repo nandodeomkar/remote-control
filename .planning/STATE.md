@@ -3,10 +3,10 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: The Summon Bar
 current_phase: 14
-current_phase_name: Raised Trackpad
-status: Ready to execute
+current_phase_name: raised-trackpad
+status: executing
 stopped_at: Phase 14 planned — 4 plans, verification passed
-last_updated: "2026-08-15T12:37:01.092Z"
+last_updated: "2026-08-15T12:47:22.207Z"
 progress:
   total_phases: 6
   completed_phases: 1
@@ -35,7 +35,7 @@ last_activity_desc: "Phase 14 (Raised Trackpad) PLANNED — 4 plans, 4 serial wa
 See: .planning/PROJECT.md (updated 2026-08-12 after starting milestone v1.1)
 
 **Core value:** Phone controls the laptop over WiFi with zero friction: instant cursor response, full keyboard, and the control-center extras — all free.
-**Current focus:** v1.1 The Summon Bar — trackpad and keyboard raised in place from a permanent bottom bar on every screen. Design: `notes/summon-bar-trackpad-keyboard.md`.
+**Current focus:** Phase 14 — Raised Trackpad. v1.1 The Summon Bar: trackpad and keyboard raised in place from a permanent bottom bar on every screen. Design: `notes/summon-bar-trackpad-keyboard.md`.
 
 **Where v1.0 went:** the milestone record is `.planning/MILESTONES.md`; the full
 phase detail, requirements and audit are under `.planning/milestones/`, including
@@ -43,9 +43,9 @@ all 12 phase directories at `milestones/v1.0-phases/`.
 
 ## Current Position
 
-Phase: 14 (Raised Trackpad) — PLANNED, ready to execute (2026-08-15)
-Plan: 0 of 4 complete (14-01 … 14-04), 4 serial waves
-Status: Phase 14 planned. Next: `/gsd-execute-phase 14`.
+Phase: 14 (raised-trackpad) — EXECUTING
+Plan: 1 of 4
+Status: Executing Phase 14
 Verdict: plan-checker passed on iteration 2 — 2 blockers and 7 warnings from iteration 1 all
 fixed, no regressions. Gates: 5/5 requirements covered, 17/17 CONTEXT decisions covered.
 
