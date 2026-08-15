@@ -20,10 +20,13 @@
 /// - the D-14 keep-awake hold (this core is the SOLE owner — RESEARCH
 ///   Pitfall 4 — acquire on mount, release on dispose, so a Presenter hold
 ///   survives a window excursion);
-/// - the CR-01 dispose flush: on unmount (window collapse OR screen pop) a
-///   still-held drag-lock on a live authed socket flushes `DragMsg(end, left)`
-///   so no mouse button is left stuck behind a collapsed surface (T-08-03,
-///   SC5).
+/// - the CR-01 flush: a still-held drag-lock on a live authed socket flushes
+///   `DragMsg(end, left)` so no mouse button is left stuck behind a surface
+///   the owner can no longer see (T-08-03, SC5). Since 14-02 it lives in ONE
+///   idempotent private `_flush()` shared by `dispose()` (window collapse,
+///   screen pop) and the explicit `dismissed()` seam (SAFE-02 — the summon
+///   bar's lower and swap), and routes through `TrackpadDriver.reset()` so the
+///   drag-lock indicator cannot outlive the release it reported (CR-2).
 ///
 /// HOT-PATH INVARIANT (Phase 2/3, preserved): the four pointer handlers are
 /// `classifier -> driver -> service` calls with ZERO setState — the per-event
@@ -133,6 +136,10 @@ class TrackpadCoreState extends ConsumerState<TrackpadCore> {
   /// The drag-lock state both surfaces' pills read (localized rebuild).
   ValueListenable<bool> get dragLocked => widget.dragLock;
 
+  /// True from the first line of [dispose] onward. Read by the
+  /// `onDragLockChanged` closure below — see the comment there.
+  bool _disposing = false;
+
   @override
   void initState() {
     super.initState();
@@ -164,7 +171,22 @@ class TrackpadCoreState extends ConsumerState<TrackpadCore> {
           onSendZoom: _service.sendZoom,
           onSendReliable: _service.sendReliable,
           onHaptic: hapticTick,
-          onDragLockChanged: (locked) => widget.dragLock.value = locked,
+          // The drag-lock notifier is PARENT-OWNED and outlives this core, so
+          // this write can reach a sibling that is still mounted while this
+          // State is being torn down: on a summon-bar swap the handle band's
+          // ValueListenableBuilder is alive while this core disposes, and a
+          // ValueNotifier write there lands in `setState` under
+          // `finalizeTree`'s `lockState` — the framework edge Phase 13 already
+          // paid for once (STATE.md, ONE FRAMEWORK CORRECTION). `_flush()` now
+          // calls `_driver.reset()`, which notifies, so `dispose()` must not
+          // be allowed to write. Guarding here costs nothing on the dismiss
+          // path (`dismissed()` has already taken the lock down before the
+          // unmount) and is what keeps the shipped full-screen/window
+          // teardowns quiet.
+          onDragLockChanged: (locked) {
+            if (_disposing) return;
+            widget.dragLock.value = locked;
+          },
           // The timer fires back INTO the classifier; its verdict (drag start
           // or stale no-op) round-trips through the driver like any other
           // intent.
@@ -194,17 +216,57 @@ class TrackpadCoreState extends ConsumerState<TrackpadCore> {
     _keep.acquire();
   }
 
-  @override
-  void dispose() {
-    _changesSub?.cancel();
-    // CR-01: if drag-lock is engaged and the session is still live (the surface
-    // was popped/collapsed mid-drag), the PC's left button stays held —
-    // _driver.dispose() deliberately sends nothing. Flush the owed drag end
-    // here first, on a live socket only (a dropped session was freed by
-    // CONN-07 release_all). This fires on both window collapse AND screen pop.
+  /// The ONE owed-drag-end flush, shared by [dismissed] and [dispose].
+  ///
+  /// CR-01: if drag-lock is engaged and the session is still live (the surface
+  /// was popped / collapsed / dismissed mid-drag), the PC's left button stays
+  /// held — [TrackpadDriver.dispose] deliberately sends nothing. Flush the owed
+  /// drag end here, on a live socket ONLY (a dropped session was already freed
+  /// by CONN-07 `release_all`). This fires on window collapse, screen pop AND —
+  /// via [dismissed] — the summon-bar lower and swap.
+  ///
+  /// SAFE-02 / D-14-14 / CR-2: [TrackpadDriver.reset] is in this shared body
+  /// specifically so the drag-lock indicator goes DOWN with the release.
+  /// `TrackpadDriver.dispose()` fires no callbacks by design, so without
+  /// `reset()` here a swap-back would render a "Drag locked" pill for a button
+  /// the PC does not hold — the indicator that exists precisely because the
+  /// owner is looking at the laptop would be lying.
+  ///
+  /// Idempotence is INHERITED, not added: `reset()` clears the driver's
+  /// `_dragLocked` and is itself guarded by `if (_dragLocked)`, so a second
+  /// `_flush()` finds `_driver.dragLocked` false, sends nothing and notifies
+  /// nothing. There is deliberately no second flag to keep in sync.
+  void _flush() {
     if (_driver.dragLocked && _service.isAuthed) {
       _service.sendReliable(const DragMsg(action: 'end', button: 'left'));
     }
+    _driver.reset();
+  }
+
+  /// SAFE-02: release an owed drag-lock at the DISMISS GESTURE.
+  ///
+  /// Its one caller is `SummonShellController.onSurfaceDismissed`
+  /// (`summon_scope.dart:106-129`), routed through this core's `GlobalKey` by
+  /// `SummonTrackpad`; the seam fires on both the lower and the swap.
+  ///
+  /// This seam exists even though [dispose] would cover it today, because the
+  /// raised trackpad happens to unmount on dismiss. That is exactly why it is
+  /// here: SAFE-02 must be a thing the code NAMES, not an emergent property of
+  /// mount policy. A later refactor that unifies this mount split with Phase
+  /// 15's stay-mounted keyboard must break a test, not the PC's left button.
+  /// It also releases at gesture time rather than 150ms later, when the lower
+  /// animation finally completes.
+  void dismissed() {
+    _flush();
+  }
+
+  @override
+  void dispose() {
+    // Set FIRST: everything below may notify, and the notifier is parent-owned
+    // (see the onDragLockChanged closure in initState).
+    _disposing = true;
+    _changesSub?.cancel();
+    _flush();
     _driver.dispose();
     _keep.release();
     super.dispose();
