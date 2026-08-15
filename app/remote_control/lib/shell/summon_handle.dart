@@ -85,8 +85,23 @@ const Key kSummonHandleTargetKey = Key('summon-handle-target');
 
 /// The handle's screen-reader name. Phase 13 shipped the label on an **inert**
 /// target; Phase 14 wires the action to it (SUM-05). It is a semantics label
-/// rather than visible text — the band renders no text at all.
+/// rather than visible text — the target itself renders no text.
 const String kSummonHandleLabel = 'Dismiss';
+
+/// Key on the drag-lock pill. Read by `test/shell/summon_trackpad_test.dart`:
+/// the present/absent pair, the inertness tap, the CR-3 width measurement, and
+/// the CR-2 case that asserts no pill survives a swap away and back.
+const Key kSummonDragLockPillKey = Key('summon-drag-lock-pill');
+
+/// The pill's label — the **compact** wording (D-14-07).
+///
+/// Deliberately NOT the full Trackpad screen's longer
+/// `Drag locked — tap to drop`: that needs ~150dp at 12/400 and would not fit
+/// the band's dead width at a 360dp viewport without a scale-down wrapper,
+/// which is exactly what CR-3 refuses to ship. The wording itself is not new —
+/// it is the retiring window's, promoted from an inline literal to a named
+/// const on the move, per the house no-inline-copy rule.
+const String kSummonDragLockLabel = 'Drag locked';
 
 /// The 48dp handle band. See the library doc for the contract.
 class SummonHandle extends StatelessWidget {
@@ -154,10 +169,100 @@ class SummonHandle extends StatelessWidget {
               ),
             ),
           ),
-          // RIGHT dead width — equally inert. Plan 14-03 task 2 fills it with
-          // the drag-lock pill, which is `IgnorePointer` and therefore leaves
-          // this side exactly as dead as the left one.
-          const Expanded(child: SizedBox.shrink()),
+          // RIGHT dead width — equally inert, and it stays that way with the
+          // pill in it: `IgnorePointer` is what keeps this side exactly as
+          // dead as the left one.
+          Expanded(child: _dragLockSlot()),
+        ],
+      ),
+    );
+  }
+
+  /// The right dead width's contents: the drag-lock pill while locked, nothing
+  /// otherwise — and nothing at all for a kind with no [dragLock].
+  Widget _dragLockSlot() {
+    final lock = dragLock;
+    if (lock == null) return const SizedBox.shrink();
+
+    return Center(
+      // LOAD-BEARING, not tidy. A tappable target ~40dp from the dismiss
+      // handle, in the band a thumb reaches for mid-drag, is a mis-tap that
+      // lowers the surface while the PC's left button is still held — the
+      // exact gesture SAFE-02 exists for. Tap-the-pad-to-release already
+      // works, so a tappable pill buys nothing and costs that (D-14-07).
+      child: IgnorePointer(
+        // The conditional render IS the animation (Discretion D4). No animated
+        // opacity, no fade, no cross-fade, for two reasons worth keeping
+        // beside the code: a state colour that fades is a state you cannot
+        // READ mid-transition, and an opacity animation forces a saveLayer per
+        // frame inside the surface that carries the trackpad's hot path — one
+        // of only two real jank sources the research names.
+        //
+        // The builder is also what keeps the rebuild local: only this subtree
+        // rebuilds on a lock change, so the pad's `Listener` never does.
+        child: ValueListenableBuilder<bool>(
+          valueListenable: lock,
+          builder: (context, locked, _) => locked
+              ? const _SummonDragLockPill(key: kSummonDragLockPillKey)
+              : const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
+
+/// The inline drag-lock indicator — the retiring window's compact pill
+/// (`floating_trackpad_window.dart:289-320`), re-homed with exactly three
+/// changes: horizontal padding 10 -> 12, the label promoted to
+/// [kSummonDragLockLabel], and **no scale-down wrapper**.
+///
+/// # Why there is no scale-down wrapper here (CR-3)
+///
+/// Recorded so a future test does not "discover" its absence as a bug. With
+/// the shipped face at 12/400 the pill measures ~107dp, against a dead width
+/// of 136dp even at a 320dp viewport — it fits everywhere, with headroom.
+/// But under the **Flutter widget-test font** every glyph advances a full em,
+/// so `Drag locked` measures ~132dp and the pill ~172dp, which exceeds the
+/// 156dp dead width at a 360dp viewport and reports a `RenderFlex` overflow
+/// that does not exist on any device. That is the same artefact as two other
+/// confirmed non-existent overflows in this project. **Any test that renders
+/// this pill must drive the 411dp reference viewport**, where even the test
+/// font fits with room to spare. Adding a wrapper to silence a narrower test
+/// would shrink a label the owner reads fine — Phase 18's C6 lesson.
+///
+/// (The banned wrapper and the banned opacity animation are described rather
+/// than named throughout this file, because their absence is enforced by a
+/// source grep and a doc comment that spells them trips it.)
+///
+/// The 12/4 padding makes the pill exactly 24dp tall — the same number as
+/// [kSummonGlyphSize], leaving 12dp of clearance above and below it inside the
+/// 48dp band. The 999 radius is a stadium, not a measurement, and is the
+/// shipped form of both existing drag-lock pills.
+class _SummonDragLockPill extends StatelessWidget {
+  const _SummonDragLockPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: kSurface,
+        border: Border.all(color: kAccent),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Symbols.lock_rounded, size: 12, color: kAccent),
+          SizedBox(width: 4),
+          Text(
+            kSummonDragLockLabel,
+            style: TextStyle(
+              color: kText,
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
         ],
       ),
     );

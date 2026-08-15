@@ -842,6 +842,24 @@ void main() {
           'the pill buys nothing by being tappable and costs the one gesture '
           'SAFE-02 is about',
     );
+
+    // The behavioural half above cannot fail on its own TODAY — the pill
+    // carries no recognizer, so a tap on it does nothing whether or not the
+    // wrapper is there — which makes it a guard against a future change and
+    // nothing more. This half is the one that goes red the day someone makes
+    // the pill "tap to release": it pins the wrapper that keeps the tap from
+    // ever reaching a recognizer added inside it.
+    expect(
+      find.ancestor(
+        of: find.byKey(kSummonDragLockPillKey),
+        matching: find.byType(IgnorePointer),
+      ),
+      findsOneWidget,
+      reason: 'and the wrapper is STRUCTURALLY present, not merely unneeded: '
+          'D-14-07 puts the pill behind an IgnorePointer so that a recognizer '
+          'added inside it later still cannot take a pointer 40dp from the '
+          'dismiss handle',
+    );
   });
 
   testWidgets(
