@@ -67,6 +67,35 @@
 //     check and drops a running Presenter show's hold, so the phone sleeps
 //     mid-talk. Nothing about using the app normally reveals it.
 //
+// Task 1 (14-03) turns the band Phase 13 shipped as inert chrome into SUM-05's
+// third dismiss route:
+//
+// 10. SUM-05 / SC4 THE HANDLE DISMISSES — a real tap at the centre of the
+//     48x48 target lowers the raised surface: `raised.value` goes null on the
+//     next frame and no `SummonSurface` survives the 150ms lower. It
+//     discriminates against the band Phase 13 shipped, which renders a
+//     pixel-identical, fully-labelled 48x48 target that swallows nothing and
+//     does nothing — a screenshot, a `findsOneWidget` and even the existing
+//     rect assertion all pass on the inert version, so only firing it proves
+//     the third route exists.
+// 11. SUM-05 / SC4 DRIVABLE BY AN ACCESSIBILITY SERVICE — the target's
+//     semantics node carries `isButton`, the label `Dismiss` and
+//     `SemanticsAction.tap`, and firing that action through the
+//     `SemanticsOwner` produces the SAME lower a finger produces. SC4's words
+//     are that an accessibility service can drive it, and a bare
+//     `GestureDetector` satisfies a finger while announcing nothing: TalkBack
+//     would sweep past a labelled box with no button role and no tap action,
+//     and the third dismiss route would exist for sighted users only. The
+//     action is fired through the owner rather than simulated, because the
+//     question is whether the node the platform sees is wired to `lower()`.
+// 12. D-14-09 THE DEAD WIDTH IS INERT ON BOTH SIDES — a tap 8dp from the
+//     band's left edge and a tap 8dp from its right edge both leave
+//     `raised.value` untouched. It discriminates against the cheapest
+//     implementation of case 10 — one `GestureDetector` wrapped around the
+//     whole band — which passes cases 10 and 11 while turning the 48dp strip
+//     0dp above a 231dp pad into a full-width dismiss band: SUM-06's failure
+//     mode arriving through the front door instead of through the arena.
+//
 // ── WHY CURSOR PARITY IS NOT RE-TESTED HERE ────────────────────────────────
 //
 // SURF-01 says cursor input on the raised surface behaves exactly as it does
@@ -89,6 +118,7 @@
 // navigation settle inside `pumpShell`.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:remote_protocol/remote_protocol.dart';
@@ -96,6 +126,7 @@ import 'package:remote_protocol/remote_protocol.dart';
 import 'package:remote_control/screens/connection_copy.dart';
 import 'package:remote_control/shell/summon_bar.dart';
 import 'package:remote_control/shell/summon_geometry.dart';
+import 'package:remote_control/shell/summon_handle.dart';
 import 'package:remote_control/shell/summon_icon_button.dart';
 import 'package:remote_control/shell/summon_scope.dart';
 import 'package:remote_control/shell/summon_surface.dart';
@@ -558,6 +589,139 @@ void main() {
           'the screen sleep after dismiss?" check and is invisible in every '
           'other situation',
     );
+  });
+
+  testWidgets(
+      'SUM-05/SC4: a real tap on the 48x48 handle target LOWERS the raised '
+      'surface — the band Phase 13 shipped inert is now the third dismiss route',
+      (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    await pumpShell(t, nav: nav);
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    final scope = SummonScope.of(contextOf(t, kHarnessRootText));
+    expect(
+      scope.raised.value,
+      isNotNull,
+      reason: 'the precondition, asserted so a dismiss case cannot pass by '
+          'never having raised anything',
+    );
+
+    await t.tap(find.byKey(kSummonHandleTargetKey));
+    await t.pump();
+
+    expect(
+      scope.raised.value,
+      isNull,
+      reason: 'SUM-05\'s third route. Phase 13 shipped this exact 48x48 box, '
+          'labelled and inert (D-13-07), so every cheaper assertion — it '
+          'exists, it is 48x48, it carries a label — ALREADY PASSED before '
+          'this plan. Only firing it separates the affordance from the '
+          'behaviour, and an affordance that swallows a tap and does nothing '
+          'is worse than one that visibly does nothing',
+    );
+
+    await t.pump(kSummonLowerDuration);
+    await t.pump(kTick);
+    expect(
+      find.byKey(kSummonSurfaceKey),
+      findsNothing,
+      reason: 'and the lower COMPLETES — the handle fires the shell\'s one '
+          'lower path (the same seam the bar icon and the back gesture fire), '
+          'not a local visibility flag that would leave the slab parked '
+          'off-screen still holding its keep-awake',
+    );
+  });
+
+  testWidgets(
+      'SUM-05/SC4: the handle is a BUTTON named "Dismiss" carrying '
+      'SemanticsAction.tap, and firing that action lowers the surface',
+      (t) async {
+    // Disposed inline, never via addTearDown: the framework's end-of-test
+    // handle check runs BEFORE tear-downs, so a deferred dispose fails the
+    // test it was meant to clean up after (settings_screen_test.dart:360-363).
+    final semantics = t.ensureSemantics();
+
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    await pumpShell(t, nav: nav);
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    final scope = SummonScope.of(contextOf(t, kHarnessRootText));
+
+    final node = t.getSemantics(find.byKey(kSummonHandleTargetKey));
+    final data = node.getSemanticsData();
+
+    expect(
+      data.hasFlag(SemanticsFlag.isButton),
+      isTrue,
+      reason: 'D-14-10: TalkBack announces "Dismiss, BUTTON" — the role is '
+          'what tells a linear sweep this box is actionable at all. A labelled '
+          'node with no role reads as decoration that happens to have a name',
+    );
+    expect(
+      data.label,
+      kSummonHandleLabel,
+      reason: 'the handle renders no visible text anywhere, so this label is '
+          'the ONLY name the third dismiss route has',
+    );
+    expect(
+      data.hasAction(SemanticsAction.tap),
+      isTrue,
+      reason: 'SC4\'s direct falsifiable read. `excludeFromSemantics: true` on '
+          'the detector paired with an explicit `onTap` on the Semantics is '
+          'deliberate: it produces exactly ONE node carrying the button flag, '
+          'the label and the action together, so this is an assertion about '
+          'the node the platform sees rather than a question about how two '
+          'nodes merged',
+    );
+
+    t.binding.pipelineOwner.semanticsOwner!
+        .performAction(node.id, SemanticsAction.tap);
+    await t.pump();
+
+    expect(
+      scope.raised.value,
+      isNull,
+      reason: 'THE HALF THAT CANNOT BE FAKED BY ANNOTATION: advertising a tap '
+          'action and honouring it are different claims, and a node that '
+          'announces "Dismiss, button" while its action is unwired is worse '
+          'than a silent one — it promises the user a route out of a surface '
+          'they cannot see, then does nothing when they take it',
+    );
+
+    semantics.dispose();
+  });
+
+  testWidgets(
+      'D-14-09: the band\'s dead width is INERT on BOTH sides — a tap 8dp from '
+      'either edge leaves the surface raised', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    await pumpShell(t, nav: nav);
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    final scope = SummonScope.of(contextOf(t, kHarnessRootText));
+    final band = t.getRect(find.byKey(kSummonHandleKey));
+
+    for (final x in <double>[band.left + 8, band.right - 8]) {
+      await t.tapAt(Offset(x, band.center.dy));
+      await t.pump();
+
+      expect(
+        scope.raised.value,
+        isNotNull,
+        reason: 'the dead width carries NO recognizer and no opaque hit-test '
+            'wrapper of its own (D-14-09). The cheap way to pass the two cases '
+            'above is one GestureDetector around the whole band, and that is a '
+            'full-width tap-to-dismiss strip sitting 0dp above a 231dp pad — '
+            'SUM-06\'s failure mode arriving through the front door instead of '
+            'through the gesture arena. Asserted at BOTH edges because the '
+            'pill lives in the right dead width, and a pill that brings a tap '
+            'target with it fails on that side only (x = $x)',
+      );
+    }
   });
 }
 
