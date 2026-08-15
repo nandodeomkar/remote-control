@@ -173,12 +173,12 @@ Plans:
   5. On the owner's device the full Trackpad screen is still a noticeably larger, more precise cursor surface than the raised one — the reason its hub tile survives
 
 **Research**: not needed — the gesture rule is already recorded and implemented in this codebase (`floating_trackpad_window.dart:6-8, 16-23`), and `TrackpadCoreState.dismissed()` mirrors an existing method shape
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 14-01-PLAN.md — TRACER: fill the slab with the real trackpad, grow `kSummonTrackpadHeight` 280 → 336 to protect the 231dp pad, and repair the assertions that change falsifies (SURF-01, RET-03)
+- [x] 14-01-PLAN.md — TRACER: fill the slab with the real trackpad, grow `kSummonTrackpadHeight` 280 → 336 to protect the 231dp pad, and repair the assertions that change falsifies (SURF-01, RET-03)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -434,7 +434,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 13. Summon Shell & Bar | 9/10 | In Progress | - |
-| 14. Raised Trackpad | 0/TBD | Not started | - |
+| 14. Raised Trackpad | 1/4 | In Progress|  |
 | 15. Raised Keyboard | 0/TBD | Not started | - |
 | 16. Bubble Retirement | 0/TBD | Not started | - |
 | 17. Hub Tiles & Bar Identity | 0/TBD | Not started | - |

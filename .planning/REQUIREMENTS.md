@@ -33,7 +33,7 @@ protocol change, no `protoVersion` bump. Requirement IDs use fresh prefixes; v1.
 
 ### The Raised Surfaces
 
-- [ ] **SURF-01**: The raised trackpad moves, clicks, scrolls and drags the PC cursor exactly as the full Trackpad screen does
+- [x] **SURF-01**: The raised trackpad moves, clicks, scrolls and drags the PC cursor exactly as the full Trackpad screen does
 - [ ] **SURF-02**: The raised keyboard offers the same four pads — Type, Arrows, Numpad, Fn
 - [ ] **SURF-03**: Re-summoning restores which pad was showing, correct on the first frame with no visible hop — including the first summon after app launch
 - [ ] **SURF-04**: Typing from a raised keyboard works on any screen with no dead first keystroke after a summon
@@ -48,7 +48,7 @@ protocol change, no `protoVersion` bump. Requirement IDs use fresh prefixes; v1.
 
 - [ ] **RET-01**: The floating trackpad bubble and its floating window are gone from the app
 - [ ] **RET-02**: Trackpad and Keyboard tiles remain reachable at the end of the hub grid
-- [ ] **RET-03**: The full Trackpad screen remains a meaningfully larger cursor surface than the raised one
+- [x] **RET-03**: The full Trackpad screen remains a meaningfully larger cursor surface than the raised one
 
 ### Motion
 
@@ -105,7 +105,7 @@ Phase numbering **continues** from v1.0 — v1.1 runs **Phases 13-18**, it does 
 | SUM-04 | Phase 13 — Summon Shell & Bar | Complete |
 | SUM-05 | Phase 14 — Raised Trackpad | Pending |
 | SUM-06 | Phase 14 — Raised Trackpad | Pending |
-| SURF-01 | Phase 14 — Raised Trackpad | Pending |
+| SURF-01 | Phase 14 — Raised Trackpad | Complete |
 | SURF-02 | Phase 15 — Raised Keyboard | Pending |
 | SURF-03 | Phase 15 — Raised Keyboard | Pending |
 | SURF-04 | Phase 15 — Raised Keyboard | Pending |
@@ -114,7 +114,7 @@ Phase numbering **continues** from v1.0 — v1.1 runs **Phases 13-18**, it does 
 | SAFE-03 | Phase 16 — Bubble Retirement | Pending |
 | RET-01 | Phase 16 — Bubble Retirement | Pending |
 | RET-02 | Phase 17 — Hub Tiles & Bar Identity | Pending |
-| RET-03 | Phase 14 — Raised Trackpad | Pending |
+| RET-03 | Phase 14 — Raised Trackpad | Complete |
 | MOT-01 | Phase 13 — Summon Shell & Bar | Complete |
 | MOT-02 | Phase 18 — Chip Row & Measured Motion | Pending |
 | CHIP-01 | Phase 18 — Chip Row & Measured Motion | Pending |

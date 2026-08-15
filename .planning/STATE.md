@@ -5,16 +5,16 @@ milestone_name: The Summon Bar
 current_phase: 14
 current_phase_name: raised-trackpad
 status: executing
-stopped_at: Phase 14 planned — 4 plans, verification passed
-last_updated: "2026-08-15T12:47:22.207Z"
+stopped_at: Completed 14-01-PLAN.md — raised trackpad tracer green (998 tests)
+last_updated: "2026-08-15T13:14:18.114Z"
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 14
-  completed_plans: 10
+  completed_plans: 11
   percent: 17
 last_activity: 2026-08-15
-last_activity_desc: "Phase 14 (Raised Trackpad) PLANNED — 4 plans, 4 serial waves, tracer-first (14-01 leads with a type=tracer slice). Research deliberately SKIPPED per ROADMAP ('the gesture rule is already recorded and implemented in this codebase'), so there is no 14-RESEARCH.md and no 14-VALIDATION.md; validation requirements were authored directly into task acceptance_criteria and must_haves instead. Wave split: 14-01 surface mounts and drives the cursor (SURF-01, RET-03) — kSummonTrackpadHeight 280 → 336; 14-02 the dismiss flush (SAFE-02) — TrackpadCoreState.dismissed() sharing one idempotent private flush with dispose(); 14-03 the 48dp handle and drag-lock pill (SUM-05); 14-04 the 30x gesture loops plus a source-scanning gesture-ancestor guard (SUM-06), ending in a blocking hardware checkpoint. Plan-checker passed on iteration 2: iteration 1 returned 2 blockers + 7 warnings, all fixed with no regressions. The substantive blocker was that the ancestor guard scanned only TrackpadCore-mounting files, so summon_surface.dart — the exact file where 14-01 inserts the Expanded, and where an ancestor GestureDetector would silently nudge the PC cursor — was never scanned; the guard now walks the full mount chain (TrackpadCore/SummonTrackpad/SummonSurface) with a doubled negative control. Gates: 5/5 requirements, 17/17 CONTEXT decisions. Two planning-tool hazards hit and worked around: the decision-coverage parser is single-line and silently failed on 5 wrapped/second-colon D-NN bullets (reformatted in 14-CONTEXT.md, presentational only — it then revealed a REAL gap, D-14-00 uncited in any scanned surface, now cited in 14-01's must_haves), and state.planned-phase again wrote only total_plans while silently rewriting percent, leaving status/Current Position to be hand-edited. Before that: Phase 14 UI design contract approved — 14-UI-SPEC.md written and verified 6/6 (5 PASS, 1 non-blocking Spacing FLAG, since applied). Zero new tokens, glyphs, packages or measurements: the phase re-composes shipped widgets into the slab Phase 13 left empty. Four conflicts resolved that no upstream doc names — CR-1 (40dp L/M/R buttons, knowing exception + one UAT line), CR-2 (a real defect: a stale 'Drag locked' pill survives a swap-back; the shared flush must route through TrackpadDriver.reset()), CR-3 (pill fits the dead width with no FittedBox; pill tests must drive 411dp), CR-4 (pad is the first flexible child above a fixed 56dp bar — assert contentHeight − 56 > 0). UI-consideration probe: 18 applicable, 18 resolved explicit, 0 unresolved, after correcting the classifier's spurious form/list-collection tags on the gesture surfaces. Before that: Phase 14 context gathered — 14-CONTEXT.md, 16 decisions across four areas. Headline: the L/M/R bar rides the raised surface (middle click has no gesture), so kSummonTrackpadHeight grows 280 → 336 to protect the 231dp of pad the owner judged on hardware. RET-03 is inherited SATISFIED and must not be re-derived. Two stale upstream claims corrected in CONTEXT (ROADMAP's 363px pad figure; the deferred SafeArea GAP item). Before that: Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps), all six hardware UAT items observed and no constant tuned. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable)"
+last_activity_desc: "Phase 14 plan 01 (TRACER) EXECUTED — the raised surface now mounts the SAME TrackpadCore the full Trackpad screen mounts, and a pointer stream on it reaches sendMove end to end through the real shell. kSummonTrackpadHeight 280 -> 336 so the 231dp of pad the owner judged on hardware survived the L/M/R bar; the formula was NOT forked. RET-03 is closed IN THE SOURCE (the constant doc states the inherited verdict) and was not re-derived. Suite 998 green, analyze clean, pubspec byte-unchanged. THE TRACER EARNED ITS KEEP: MouseButtonsBar crashed the surface on frame one (RawTooltip needs an Overlay ancestor; SummonShell sits at MaterialApp.builder so the surface layer is a SIBLING of the Navigator) — fixed with TooltipVisibility(visible: false), and any later Material widget on this surface needing an overlay (DropdownButton, PopupMenuButton, SnackBar) will hit the same wall. Two suites went red the plan did not predict: the SUM-02 hit-testing case (its centred body target was swallowed by the 56dp-taller slab) and the analyzer (two suites shadowed the reliable recorder promoted into the shared harness) — both repaired, not reverted. Next: /gsd-execute-phase 14 continues at plan 02. Before that: Phase 14 (Raised Trackpad) PLANNED — 4 plans, 4 serial waves, tracer-first (14-01 leads with a type=tracer slice). Research deliberately SKIPPED per ROADMAP ('the gesture rule is already recorded and implemented in this codebase'), so there is no 14-RESEARCH.md and no 14-VALIDATION.md; validation requirements were authored directly into task acceptance_criteria and must_haves instead. Wave split: 14-01 surface mounts and drives the cursor (SURF-01, RET-03) — kSummonTrackpadHeight 280 → 336; 14-02 the dismiss flush (SAFE-02) — TrackpadCoreState.dismissed() sharing one idempotent private flush with dispose(); 14-03 the 48dp handle and drag-lock pill (SUM-05); 14-04 the 30x gesture loops plus a source-scanning gesture-ancestor guard (SUM-06), ending in a blocking hardware checkpoint. Plan-checker passed on iteration 2: iteration 1 returned 2 blockers + 7 warnings, all fixed with no regressions. The substantive blocker was that the ancestor guard scanned only TrackpadCore-mounting files, so summon_surface.dart — the exact file where 14-01 inserts the Expanded, and where an ancestor GestureDetector would silently nudge the PC cursor — was never scanned; the guard now walks the full mount chain (TrackpadCore/SummonTrackpad/SummonSurface) with a doubled negative control. Gates: 5/5 requirements, 17/17 CONTEXT decisions. Two planning-tool hazards hit and worked around: the decision-coverage parser is single-line and silently failed on 5 wrapped/second-colon D-NN bullets (reformatted in 14-CONTEXT.md, presentational only — it then revealed a REAL gap, D-14-00 uncited in any scanned surface, now cited in 14-01's must_haves), and state.planned-phase again wrote only total_plans while silently rewriting percent, leaving status/Current Position to be hand-edited. Before that: Phase 14 UI design contract approved — 14-UI-SPEC.md written and verified 6/6 (5 PASS, 1 non-blocking Spacing FLAG, since applied). Zero new tokens, glyphs, packages or measurements: the phase re-composes shipped widgets into the slab Phase 13 left empty. Four conflicts resolved that no upstream doc names — CR-1 (40dp L/M/R buttons, knowing exception + one UAT line), CR-2 (a real defect: a stale 'Drag locked' pill survives a swap-back; the shared flush must route through TrackpadDriver.reset()), CR-3 (pill fits the dead width with no FittedBox; pill tests must drive 411dp), CR-4 (pad is the first flexible child above a fixed 56dp bar — assert contentHeight − 56 > 0). UI-consideration probe: 18 applicable, 18 resolved explicit, 0 unresolved, after correcting the classifier's spurious form/list-collection tags on the gesture surfaces. Before that: Phase 14 context gathered — 14-CONTEXT.md, 16 decisions across four areas. Headline: the L/M/R bar rides the raised surface (middle click has no gesture), so kSummonTrackpadHeight grows 280 → 336 to protect the 231dp of pad the owner judged on hardware. RET-03 is inherited SATISFIED and must not be re-derived. Two stale upstream claims corrected in CONTEXT (ROADMAP's 363px pad figure; the deferred SafeArea GAP item). Before that: Phase 13 CLOSED — verified passed-with-concerns (10/10 requirements, 5/5 success criteria, 0 blocking gaps), all six hardware UAT items observed and no constant tuned. Shipped v1.7.0 (pre-release) and v1.7.1 (Latest, auto-updatable)"
 ---
 
 > ✅ **2026-08-08 — THE 100% IS NOW REAL.** It stopped being a file count on
@@ -44,7 +44,7 @@ all 12 phase directories at `milestones/v1.0-phases/`.
 ## Current Position
 
 Phase: 14 (raised-trackpad) — EXECUTING
-Plan: 1 of 4
+Plan: 2 of 4 (plan 1 complete)
 Status: Executing Phase 14
 Verdict: plan-checker passed on iteration 2 — 2 blockers and 7 warnings from iteration 1 all
 fixed, no regressions. Gates: 5/5 requirements covered, 17/17 CONTEXT decisions covered.
@@ -212,6 +212,11 @@ asserted frame-by-frame rather than assumed
 | Phase 13 P08 | 50m | 2 tasks | 3 files |
 | Phase 13 P04 | 45m | 2 tasks | 1 files |
 | Phase 13 P09 | 25m | 2 tasks | 6 files |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 14 P01 | 23min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -479,6 +484,9 @@ Recent decisions affecting current work:
 - [Phase 13-09]: A route-scoped wrapper CANNOT mutate an app-scope notifier inline at either lifecycle edge: initState runs mid-build and dispose runs under finalizeTree's lockState (framework.dart:3344), and the listener lives in a sibling subtree. Both edges apply in a post-frame callback; the one-frame cost is unobservable at both boundaries and is asserted frame-by-frame, not assumed
 - [Phase 13-09]: SummonShellController ignores suppress/release once disposed — with a deferred release, a shell torn down in the same frame would otherwise reach a dead notifier and throw during teardown. Mutating a dead controller is a no-op, not a crash
 - [Phase 13-09]: The bar over modal routes is a REQUIREMENT, not an oversight, and now carries a test saying so — SC4 needs the keyboard icon visibly disabled ON the pairing sheet, which is only observable if the bar is drawn there. There is exactly one suppression site in the app and a source gate fails the build on a second
+- [Phase 14-01]: kSummonTrackpadHeight 280 -> 336 (D-14-02) — the box grew so the 231dp of pad the owner judged on hardware survived the L/M/R bar; summonSurfaceHeight/ContentHeight NOT forked, they recompute
+- [Phase 14-01]: TooltipVisibility(visible: false) wraps SummonTrackpad — MouseButtonsBar's RawTooltip asserts 'No Overlay widget found' because SummonShell sits at MaterialApp.builder, making the surface layer a SIBLING of the Navigator. A real first-frame crash the tracer caught; a local Overlay would render the tooltip inside the 336dp slab and the shell's surface Positioned carries no height by design
+- [Phase 14-01]: RecordingService gains setAuthed() over an overridden changes stream — ConnectionService._notify is private, so a double that flips authed by hand left every mounted connectionStatusProvider watcher on a stale snapshot
 
 ### Pending Todos
 
@@ -589,9 +597,9 @@ plus the audit's own tech-debt list.
 
 ## Session Continuity
 
-Last session: 2026-08-15T09:52:57.474Z
-Stopped at: Phase 14 UI-SPEC approved
-Resume file: .planning/phases/14-raised-trackpad/14-UI-SPEC.md
+Last session: 2026-08-15T13:14:18.084Z
+Stopped at: Completed 14-01-PLAN.md — raised trackpad tracer green (998 tests)
+Resume file: None
 
 Previous session: 2026-08-12T16:20:00.000Z — quick 260812-tsw closed the last pending
 todo (a dismissed keyboard panel releases a locked modifier on the PC); v1.0 was closed
