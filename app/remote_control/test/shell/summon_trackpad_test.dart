@@ -96,6 +96,36 @@
 //     0dp above a 231dp pad into a full-width dismiss band: SUM-06's failure
 //     mode arriving through the front door instead of through the arena.
 //
+// Task 2 (14-03) gives drag-lock a signal the owner can see:
+//
+// 13. D-14-05 / D-14-07 THE PILL IS PRESENT AND READS "Drag locked" — with a
+//     REAL lock engaged, exactly one widget keyed `kSummonDragLockPillKey`
+//     is in the tree and it renders the compact label. SAFE-02 exists because
+//     "lock, then dismiss" is the normal way a long drag ends, and the owner
+//     is looking at the LAPTOP — so an accidental lock is invisible without
+//     this. Driven through the long-press helper rather than the notifier,
+//     because a pill wired to a notifier nobody sets would pass a poke test
+//     and show nothing on the phone.
+// 14. Discretion D4 THE PILL IS ABSENT, NOT TRANSPARENT — with no lock, no
+//     widget carrying that key exists at all. It discriminates against the
+//     full screen's shape (a permanently-mounted pill held at opacity 0),
+//     which is the more expensive form in the one place research P9 says a
+//     per-frame `saveLayer` actually costs: the surface carrying the
+//     trackpad's hot path.
+// 15. D-14-07 THE PILL IS INERT — a tap on its centre leaves `raised.value`
+//     untouched. `IgnorePointer` is load-bearing rather than tidy: a live
+//     target ~40dp from the dismiss handle is a mis-tap that lowers the
+//     surface MID-DRAG, and tap-the-pad-to-release already works.
+// 16. CR-3 THE PILL FITS THE DEAD WIDTH WITH NO SCALE-DOWN WRAPPER — at the
+//     411dp reference viewport the rendered pill is narrower than
+//     `(bandWidth - 48) / 2`, and no `FittedBox` exists anywhere in the
+//     band's subtree. It discriminates against porting the retiring window's
+//     wrapper: under the widget-test font every glyph advances a full em, so
+//     the pill measures ~172dp here against ~107dp on the device, and a
+//     `FittedBox` added to satisfy that phantom would shrink a label the
+//     owner reads fine — the identical artefact as two previously-confirmed
+//     non-existent overflows in this project.
+//
 // ── WHY CURSOR PARITY IS NOT RE-TESTED HERE ────────────────────────────────
 //
 // SURF-01 says cursor input on the raised surface behaves exactly as it does
@@ -726,6 +756,134 @@ void main() {
             'target with it fails on that side only (x = $x)',
       );
     }
+  });
+
+  testWidgets(
+      'D-14-05/D-14-07: a REAL drag-lock puts exactly one compact "Drag '
+      'locked" pill in the band, and releasing takes it away', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+
+    expect(
+      find.byKey(kSummonDragLockPillKey),
+      findsNothing,
+      reason: 'Discretion D4: ABSENT, not transparent. The full screen keeps a '
+          'permanently-mounted pill at opacity 0; that shape forces a '
+          'saveLayer per frame inside the surface carrying the trackpad\'s hot '
+          'path, which is one of only two real jank sources research P9 names',
+    );
+
+    await engageDragLock(t);
+
+    expect(
+      find.byKey(kSummonDragLockPillKey),
+      findsOneWidget,
+      reason: 'THE WHOLE POINT OF THE PILL: SAFE-02 exists because "lock, then '
+          'dismiss" is the normal way a long drag ends, and the owner is '
+          'looking at the LAPTOP — an accidental lock is invisible on a phone '
+          'they are not watching. Engaged through a real long-press, never by '
+          'poking the notifier, so a pill wired to state nobody sets cannot '
+          'pass this while showing nothing on the device',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(kSummonDragLockPillKey),
+        matching: find.text(kSummonDragLockLabel),
+      ),
+      findsOneWidget,
+      reason: 'D-14-07\'s compact wording, from a named const. The full '
+          'screen\'s longer "Drag locked — tap to drop" needs ~150dp at 12/400 '
+          'and would need a scale-down wrapper in the half-band at 360dp, '
+          'shrinking the label exactly where legibility is tightest',
+    );
+
+    // Release the lock the way the user does — a tap on the pad.
+    await t.tapAt(t.getRect(find.byKey(kSummonTrackpadPadKey)).center);
+    await t.pump(kLongPressDrain);
+
+    expect(
+      find.byKey(kSummonDragLockPillKey),
+      findsNothing,
+      reason: 'and it leaves INSTANTLY, by the same conditional render — a '
+          'state colour that fades is a state you cannot read mid-transition, '
+          'and a pill that lingers after the release reports a lock the PC is '
+          'not in',
+    );
+  });
+
+  testWidgets(
+      'D-14-07: the pill is INERT — a tap on its centre does not lower the '
+      'surface', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    await engageDragLock(t);
+
+    final scope = SummonScope.of(contextOf(t, kHarnessRootText));
+    await t.tapAt(t.getRect(find.byKey(kSummonDragLockPillKey)).center);
+    await t.pump();
+
+    expect(
+      scope.raised.value,
+      isNotNull,
+      reason: 'IgnorePointer is load-bearing, not tidy: the pill sits ~40dp '
+          'from the dismiss handle in a band the thumb reaches for mid-drag, '
+          'so a live target here is a mis-tap that LOWERS THE SURFACE while '
+          'the PC\'s button is held. Tap-the-pad-to-release already works, so '
+          'the pill buys nothing by being tappable and costs the one gesture '
+          'SAFE-02 is about',
+    );
+  });
+
+  testWidgets(
+      'CR-3: the pill fits the band\'s dead width at the 411dp reference '
+      'viewport with NO scale-down wrapper anywhere in the band', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+    await engageDragLock(t);
+
+    final band = t.getRect(find.byKey(kSummonHandleKey));
+    final pill = t.getRect(find.byKey(kSummonDragLockPillKey));
+    final deadWidth = (band.width - kSummonHandleBandHeight) / 2;
+
+    expect(
+      pill.width,
+      lessThan(deadWidth),
+      reason: 'CR-3: the pill FITS, so no wrapper is needed to make it fit. '
+          'Measured against the dead width the band actually renders rather '
+          'than a quoted number, and measured at 411 because under the widget '
+          'test font every glyph advances a full em — the pill measures ~172dp '
+          'here against ~107dp on the device, which is why a narrower viewport '
+          'would report an overflow that does not exist',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(kSummonHandleKey),
+        matching: find.byType(FittedBox),
+      ),
+      findsNothing,
+      reason: 'AND THE WRAPPER IS NOT PORTED. The retiring window wraps its '
+          'pill in FittedBox(scaleDown) and D-14-05 says copy that pattern, '
+          'but D-14-07 rejects the long label precisely BECAUSE it would need '
+          'one. A FittedBox bolted on to satisfy a widget-test-font '
+          'measurement shrinks a label the owner can read fine — Phase 18\'s '
+          'C6 lesson, and the same artefact as two other confirmed '
+          'non-existent overflows in this project',
+    );
   });
 }
 
