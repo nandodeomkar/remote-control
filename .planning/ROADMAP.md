@@ -173,7 +173,7 @@ Plans:
   5. On the owner's device the full Trackpad screen is still a noticeably larger, more precise cursor surface than the raised one — the reason its hub tile survives
 
 **Research**: not needed — the gesture rule is already recorded and implemented in this codebase (`floating_trackpad_window.dart:6-8, 16-23`), and `TrackpadCoreState.dismissed()` mirrors an existing method shape
-**Plans**: 1/4 plans executed
+**Plans**: 2/4 plans executed
 
 Plans:
 **Wave 1**
@@ -182,7 +182,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 14-02-PLAN.md — SAFE-02: `TrackpadCoreState.dismissed()` sharing one idempotent flush with `dispose()`, wired to the dismiss seam; CR-2's stale pill and the Presenter's keep-awake hold (SAFE-02)
+- [x] 14-02-PLAN.md — SAFE-02: `TrackpadCoreState.dismissed()` sharing one idempotent flush with `dispose()`, wired to the dismiss seam; CR-2's stale pill and the Presenter's keep-awake hold (SAFE-02)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -434,7 +434,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 13. Summon Shell & Bar | 9/10 | In Progress | - |
-| 14. Raised Trackpad | 1/4 | In Progress|  |
+| 14. Raised Trackpad | 2/4 | In Progress|  |
 | 15. Raised Keyboard | 0/TBD | Not started | - |
 | 16. Bubble Retirement | 0/TBD | Not started | - |
 | 17. Hub Tiles & Bar Identity | 0/TBD | Not started | - |

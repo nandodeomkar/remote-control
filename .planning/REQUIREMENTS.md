@@ -41,7 +41,7 @@ protocol change, no `protoVersion` bump. Requirement IDs use fresh prefixes; v1.
 ### Input Safety
 
 - [ ] **SAFE-01**: Dismissing the keyboard releases every held *and locked* modifier on the PC
-- [ ] **SAFE-02**: Dismissing the trackpad with drag-lock engaged releases the PC's left mouse button
+- [x] **SAFE-02**: Dismissing the trackpad with drag-lock engaged releases the PC's left mouse button
 - [ ] **SAFE-03**: The "input blocked — elevated window" advisory still reaches the user after the bubble is retired
 
 ### Retirement & Hub
@@ -110,7 +110,7 @@ Phase numbering **continues** from v1.0 — v1.1 runs **Phases 13-18**, it does 
 | SURF-03 | Phase 15 — Raised Keyboard | Pending |
 | SURF-04 | Phase 15 — Raised Keyboard | Pending |
 | SAFE-01 | Phase 15 — Raised Keyboard | Pending |
-| SAFE-02 | Phase 14 — Raised Trackpad | Pending |
+| SAFE-02 | Phase 14 — Raised Trackpad | Complete |
 | SAFE-03 | Phase 16 — Bubble Retirement | Pending |
 | RET-01 | Phase 16 — Bubble Retirement | Pending |
 | RET-02 | Phase 17 — Hub Tiles & Bar Identity | Pending |
