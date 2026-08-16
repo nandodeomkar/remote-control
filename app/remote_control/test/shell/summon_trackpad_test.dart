@@ -150,6 +150,39 @@
 //     a lock indicator for a PC button that was correctly released, to the
 //     one person who is looking at the laptop rather than the phone.
 //
+// Task 1 (14-04) carries SUM-06 into the suite in the requirement's OWN
+// falsifiable wording, split into two cases per 14-UI-SPEC § Discretion D2 —
+// one per gesture, because the requirement names two distinct claims and two
+// names read as two lines in a failure report:
+//
+// 19. SUM-06 / SC2 — 30 CONSECUTIVE FULL-HEIGHT DOWNWARD ONE-FINGER CURSOR
+//     THROWS PRODUCE ZERO DISMISSALS. Each iteration runs a pointer stream
+//     from 10dp below the pad's top edge to 10dp above its bottom, and
+//     `raised.value` is re-checked INSIDE the loop body immediately after the
+//     lift. It discriminates against the one defect this phase actually
+//     risks: a gesture recognizer that became an ANCESTOR of the pad's raw
+//     `Listener`. The pad never enters the gesture arena, so an ancestor
+//     recognizer wins uncontested at its own ~18dp slop while the cursor has
+//     been moving since 10dp — and the surface would drop out from under a
+//     throw that was already driving the PC. Per-iteration is the
+//     requirement's own wording rather than a style preference: a single
+//     assertion after the loop cannot tell "never dismissed" from "dismissed
+//     on iteration 7 and re-raised by iteration 30".
+// 20. SUM-06 / SC2 — 30 CONSECUTIVE FULL-HEIGHT DOWNWARD TWO-FINGER SCROLLS
+//     PRODUCE ZERO DISMISSALS, asserted per iteration the same way. Two
+//     distinct pointer ids go down together BEFORE either moves, so the
+//     classifier sees one two-finger episode rather than two sequential
+//     single-finger ones. It additionally asserts `RecordingService.scrolls`
+//     is non-empty after its FIRST iteration, and that one line does two
+//     jobs. It upgrades the two-finger half of SC1 from by-construction to
+//     OBSERVED — a two-finger drag on the raised pad demonstrably reaches
+//     `sendScroll`, which nothing else in this phase asserts. And it stops
+//     the loop from passing VACUOUSLY: a synthesized stream the classifier
+//     read as two sequential taps, or as nothing at all, would never dismiss
+//     the surface either, so without it "zero dismissals" is satisfiable by a
+//     gesture that never happened. Case 19 carries the same non-vacuity line
+//     against `moves` for the identical reason.
+//
 // ── WHY CURSOR PARITY IS NOT RE-TESTED HERE ────────────────────────────────
 //
 // SURF-01 says cursor input on the raised surface behaves exactly as it does
@@ -213,6 +246,38 @@ const Duration kLongPressDrain = Duration(seconds: 1);
 /// The L/M/R bar's height on the raised surface (D-14-01) — 56, the retiring
 /// window's, not the full screen's 64.
 const double kButtonsBarHeight = 56;
+
+/// SUM-06's own number: how many consecutive pad gestures each loop runs.
+const int kSumO6Iterations = 30;
+
+/// How far inside the pad's top and bottom edges each throw starts and ends.
+/// Short enough that the stream is a FULL-HEIGHT throw, long enough that a
+/// rounding wobble in the rendered rect cannot put the first `down` outside
+/// the `Listener` and turn the whole loop into 30 no-ops.
+const double kPadEdgeInset = 10;
+
+/// Half the horizontal gap between the two fingers of a two-finger scroll.
+///
+/// 30dp apart is a realistic two-finger posture AND it keeps the pinch
+/// arbitration honest: moving both fingers straight down changes their
+/// separation by ~1.5px per step against ~7px of midpoint translation, which
+/// is nowhere near `kPinchMinSpreadPx` (6) — so the episode classifies as a
+/// SCROLL at the first move past slop and locks there. Fingers closer together
+/// would make the same absolute wobble a larger fraction of their separation.
+const double kTwoFingerHalfGapPx = 30;
+
+/// Drain for a stream that ends with two fingers lifting.
+///
+/// Longer than [kLongPressDrain] because a two-finger lift can seed a FLING,
+/// and the momentum loop is a self-rescheduling 16ms tick chain that decays by
+/// 0.92 per tick — up to ~100 ticks from the largest velocity these synthesized
+/// streams can produce. The classifier reads the WALL clock
+/// (`trackpad_core.dart:165`), not the test's fake one, so whether a fling
+/// seeds at all depends on which real millisecond the events land in: draining
+/// past the whole chain is what keeps this loop from failing on a pending timer
+/// once in a hundred runs. `pump(Duration)` elapses fake time, so the entire
+/// chain fires inside this one call.
+const Duration kScrollDrain = Duration(seconds: 3);
 
 /// Taps [icon] and lands the 200ms raise exactly.
 Future<void> raiseAndLand(WidgetTester t, Key icon) async {
@@ -1032,6 +1097,153 @@ void main() {
           'laptop and cannot see the button — a lying one converts an '
           'invisible hazard into a confidently mis-signalled one',
     );
+  });
+
+  testWidgets(
+      'SUM-06/SC2: 30 consecutive full-height downward one-finger cursor '
+      'throws produce zero dismissals', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+
+    final controller = SummonScope.of(contextOf(t, kHarnessRootText));
+    expect(
+      controller.raised.value?.surface,
+      SummonSurfaceKind.trackpad,
+      reason: 'the precondition, asserted BEFORE the loop: 30 gestures over an '
+          'already-lowered surface would produce zero dismissals too, and this '
+          'case would pass having proven nothing',
+    );
+
+    final pad = t.getRect(find.byKey(kSummonTrackpadPadKey));
+    final start = Offset(pad.center.dx, pad.top + kPadEdgeInset);
+    final travel = pad.height - 2 * kPadEdgeInset;
+
+    for (var i = 0; i < kSumO6Iterations; i++) {
+      // An explicit, monotonically increasing pointer id per iteration. Never
+      // reused: a recycled id is how a synthesized stream silently becomes a
+      // "defensive re-down" the classifier discards
+      // (`gesture_classifier.dart:331`).
+      final gesture = await t.startGesture(start, pointer: 100 + i);
+      // Four steps rather than one, so the classifier sees a real THROW: a
+      // single jump would still cross slop, but a stream of one move is not
+      // the gesture SUM-06 is about, and it is exactly the shape an ancestor
+      // recognizer's slop test would be least likely to win against.
+      for (var step = 0; step < 4; step++) {
+        await gesture.moveBy(Offset(0, travel / 4));
+      }
+      await gesture.up();
+      // Drain the armed (then disarmed) long-press one-shot Timer. Omitting
+      // this per iteration leaks 30 pending timers and fails the loop at
+      // teardown for a reason that has nothing to do with SUM-06.
+      await t.pump(kLongPressDrain);
+
+      expect(
+        controller.raised.value?.surface,
+        SummonSurfaceKind.trackpad,
+        reason: 'THROW ${i + 1} OF $kSumO6Iterations DISMISSED THE SURFACE. '
+            'SUM-06 says a cursor gesture on the pad body never dismisses, and '
+            'the assertion is INSIDE the loop because that is the requirement\'s '
+            'own wording: checked once at the end, this case could not tell '
+            '"never dismissed" from "dismissed on iteration 7 and re-raised by '
+            'iteration 30". The defect it names is a recognizer that became an '
+            'ANCESTOR of the pad\'s raw `Listener` — the pad never enters the '
+            'gesture arena, so an ancestor wins uncontested after ~18dp of slop '
+            'while the cursor has been moving since 10dp, and the surface drops '
+            'out from under a throw that is already driving the PC',
+      );
+
+      if (i == 0) {
+        expect(
+          service.moves,
+          isNotEmpty,
+          reason: 'ANTI-VACUITY. A stream the classifier read as a tap, or did '
+              'not receive at all, would never dismiss the surface either — so '
+              '"zero dismissals" is satisfiable by a gesture that never '
+              'happened. This proves the throw reached `sendMove`',
+        );
+      }
+    }
+  });
+
+  testWidgets(
+      'SUM-06/SC2: 30 consecutive full-height downward two-finger scrolls '
+      'produce zero dismissals', (t) async {
+    driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
+    final nav = GlobalKey<NavigatorState>();
+    final service = await pumpShell(t, nav: nav);
+    service.setAuthed(true);
+    await t.pump();
+
+    await raiseAndLand(t, kSummonTrackpadIconKey);
+
+    final controller = SummonScope.of(contextOf(t, kHarnessRootText));
+    expect(
+      controller.raised.value?.surface,
+      SummonSurfaceKind.trackpad,
+      reason: 'the same precondition as the one-finger case, for the same '
+          'reason: a loop over a lowered surface cannot fail',
+    );
+
+    final pad = t.getRect(find.byKey(kSummonTrackpadPadKey));
+    final leftStart =
+        Offset(pad.center.dx - kTwoFingerHalfGapPx, pad.top + kPadEdgeInset);
+    final rightStart =
+        Offset(pad.center.dx + kTwoFingerHalfGapPx, pad.top + kPadEdgeInset);
+    final travel = pad.height - 2 * kPadEdgeInset;
+
+    for (var i = 0; i < kSumO6Iterations; i++) {
+      // BOTH fingers land before EITHER moves. Order is load-bearing: the
+      // classifier decides on the second touchdown whether this episode is a
+      // two-finger one (`gesture_classifier.dart:351-365`), so a down-move-
+      // down-move interleave would be classified as a single-finger move that
+      // a second finger joined — a different gesture wearing this test's name.
+      final leftFinger = await t.startGesture(leftStart, pointer: 200 + i * 2);
+      final rightFinger = await t.startGesture(rightStart, pointer: 201 + i * 2);
+
+      // Matched steps, so the pair's SEPARATION barely changes while their
+      // midpoint travels the full height — which is what makes the pinch/scroll
+      // arbitration resolve to scroll and stay there.
+      for (var step = 0; step < 4; step++) {
+        await leftFinger.moveBy(Offset(0, travel / 4));
+        await rightFinger.moveBy(Offset(0, travel / 4));
+      }
+      await leftFinger.up();
+      await rightFinger.up();
+      await t.pump(kScrollDrain);
+
+      if (i == 0) {
+        expect(
+          service.scrolls,
+          isNotEmpty,
+          reason: 'ONE LINE, TWO JOBS. It upgrades the two-finger half of SC1 '
+              'from by-construction to OBSERVED — a two-finger drag on the '
+              'RAISED pad demonstrably reaches `sendScroll`, which nothing '
+              'else in this phase asserts. And it is this loop\'s anti-vacuity '
+              'guard: a stream the classifier read as two sequential taps, or '
+              'as a pinch, or as nothing, would never dismiss the surface '
+              'either, so "zero dismissals" would be satisfied by a gesture '
+              'that never happened. Asserted ONCE rather than per iteration — '
+              'the per-iteration claim is about dismissals, and re-checking a '
+              'growing list adds noise rather than signal',
+        );
+      }
+
+      expect(
+        controller.raised.value?.surface,
+        SummonSurfaceKind.trackpad,
+        reason: 'SCROLL ${i + 1} OF $kSumO6Iterations DISMISSED THE SURFACE. '
+            'The two-finger half of SUM-06, asserted per iteration for the '
+            'same reason as the one-finger half. A vertical two-finger drag is '
+            'also the single most plausible shape for an accidental '
+            'swipe-to-dismiss to fire on, which is why no swipe-down, fling, '
+            'edge drag or scrim exists anywhere on this surface body',
+      );
+    }
   });
 }
 
