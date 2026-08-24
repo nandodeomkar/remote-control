@@ -63,7 +63,7 @@ Phase directories: [`milestones/v1.0-phases/`](./milestones/v1.0-phases/)
 ### v1.1 The Summon Bar (Phases 13-18)
 
 - [x] **Phase 13: Summon Shell & Bar** (10/10 plans) — completed 2026-08-15 — VERIFIED, passed with concerns: 10/10 requirements, 5/5 success criteria, 0 blocking gaps; all six hardware UAT items observed and **no constant tuned**. RET-03 satisfied on hardware, so Phase 14 inherits a verdict rather than an assumption. The bar rides every screen and raises a correctly-sized *empty* overlay in place; host shape, inset arithmetic and the whole dismiss vocabulary are settled before any surface content exists
-- [ ] **Phase 14: Raised Trackpad** - The trackpad raises over any screen and drives the PC cursor exactly as the full screen does, with a dismiss that can never fire from the pad body and never leaves a button held on the PC
+- [x] **Phase 14: Raised Trackpad** - The trackpad raises over any screen and drives the PC cursor exactly as the full screen does, with a dismiss that can never fire from the pad body and never leaves a button held on the PC (completed 2026-08-24)
 - [ ] **Phase 15: Raised Keyboard** - The keyboard becomes a third mount point of the same four pads: types on the first keystroke from any screen, lands on the pad it was left on with no hop, and releases every modifier on dismiss
 - [ ] **Phase 16: Bubble Retirement** - The floating bubble and its window are deleted outright, and everything they silently carried — the elevated-window advisory above all — has a new home before the delete lands
 - [ ] **Phase 17: Hub Tiles & Bar Identity** - Both tiles survive at the end of the hub grid, and the bar marks the screen you are on as inert rather than hiding its icon
@@ -190,7 +190,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 14-04-PLAN.md — SUM-06's two 30× gesture tests, the source guard against a future ancestor recognizer, and the hardware checkpoint (SUM-06)
+- [x] 14-04-PLAN.md — SUM-06's two 30× gesture tests, the source guard against a future ancestor recognizer, and the hardware checkpoint (SUM-06)
 
 **UI hint**: yes
 
@@ -434,7 +434,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 13. Summon Shell & Bar | 9/10 | In Progress | - |
-| 14. Raised Trackpad | 3/4 | In Progress|  |
+| 14. Raised Trackpad | 4/4 | Complete    | 2026-08-24 |
 | 15. Raised Keyboard | 0/TBD | Not started | - |
 | 16. Bubble Retirement | 0/TBD | Not started | - |
 | 17. Hub Tiles & Bar Identity | 0/TBD | Not started | - |
