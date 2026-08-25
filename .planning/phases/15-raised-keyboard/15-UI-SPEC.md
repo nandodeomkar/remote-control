@@ -1,10 +1,11 @@
 ---
 phase: 15
 slug: raised-keyboard
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-08-25
+reviewed_at: 2026-08-25
 ---
 
 # Phase 15 — UI Design Contract
@@ -563,68 +564,118 @@ three.
 
 ## UI Considerations
 
-Shape-rooted state coverage over the seven elements this phase renders, resolved at UI-phase time.
-Empty-state and error-state **copy** live in § Copywriting Contract; these rows cover **state**
-and reference that section rather than restating it.
+Shape-rooted state coverage over the seven elements this phase renders. Machine-computed by the
+UI-consideration probe (`ui-consideration-probe.cjs`) at UI-phase time, **after** checker approval,
+and resolved against the live source. Empty-state and error-state **copy** live in
+§ Copywriting Contract; these rows cover **state** and reference that section rather than
+restating it.
 
-**Element kinds — author-confirmed.**
+**Probe verdict — 34 applicable · 34 resolved · 0 unresolved** (32 ✅ explicit · 1 🧪 backstop ·
+1 ⊘ dismissed-with-reason).
+
+**Element kinds — author-confirmed (propose-then-confirm).** The heuristic classifier's proposal
+was reviewed and trimmed by the owner: `nav` was **added** to E2 (paging *is* navigation) and
+`static-content` to E3/E5/E7 (they render fixed faces); `media` was **rejected** for E4/E5 (icon
+glyphs are not media) and `list-collection` for E6 (a bare residue band is not a collection).
+Confirmed: no kind missed.
 
 | Element | Confirmed kinds |
 |---------|-----------------|
-| E1 The raised keyboard surface (`SummonSurface(kind: keyboard)`) | `static-content`, content container |
-| E2 `KeyboardDeck` / the four-page `PageView` | `list-collection` (closed, 4), `interactive-control` |
-| E3 The modifier chip row | `interactive-control`, `list-collection` (closed, 4) |
-| E4 `KeyboardTabBar` | `nav`, `interactive-control` |
+| E1 The raised keyboard surface (`SummonSurface(kind: keyboard)`) | `static-content` |
+| E2 `KeyboardDeck` / the four-page `PageView` | `list-collection` (closed, 4), `nav`, `interactive-control` |
+| E3 The modifier chip row | `list-collection` (closed, 4), `interactive-control`, `static-content` |
+| E4 `KeyboardTabBar` | `nav`, `interactive-control`, `static-content` |
 | E5 The key caps | `interactive-control`, `static-content` |
 | E6 The Type pad's 183dp dead band | `static-content` |
-| E7 `HiddenTextInput` in shell slot 3 | `form` (invisible) |
+| E7 `HiddenTextInput` in shell slot 3 | `form` (invisible), `static-content` |
 
-**Closed-taxonomy coverage: 27 applicable · 27 resolved (26 ✅ explicit / 1 🧪 backstop) ·
-0 unresolved.**
+### Closed-taxonomy coverage
+
+All 34 rows below are probe-raised. The count is machine-checkable: re-running the probe on the
+confirmed kinds yields exactly this set.
 
 | Category | Element | Status | Resolution / Reason |
 |----------|---------|--------|---------------------|
-| empty | E2 deck | ✅ covered | Unreachable by construction: `KeyboardPad.values` is a closed enum of four and all four always mount. `keyboard_deck_test.dart` asserts all four |
-| zero-one-many | E2 deck | ✅ covered | Fixed at four, forever. No add/remove path exists in v1.1. The tab bar divides by `KeyboardPad.values.length`, so a hypothetical fifth would resize rather than overflow |
-| populated | E2 deck | ✅ covered | Populated is the only state. First-frame correctness is SC3: after a single `pump()` following the raise tap, the stored pad is showing — including the first summon after a cold launch |
-| loading | E2 deck | ✅ covered | No loading state exists. D-15-07 hoists the prefs read to app start into a synchronous in-memory value; there is no spinner, skeleton or placeholder pad. Pinned by a **read-counting** and a **deliberately slow** `PrefsKv` fake |
-| partial | E2 deck | ✅ covered | Mid-swipe (between two pads) is the only partial state — shipped `PageView` behaviour, unchanged. `allowImplicitScrolling: false` keeps exactly one neighbour built, and leaving a pad **disposes** its caps, which is the held-key release |
-| error | E2 deck | ✅ covered | The Overlay-less frame-one crash is the only reachable error and § CR-1 removes it by construction. Assert `takeException()` is null on restore-to-**Type** and restore-to-**Arrows** |
-| overflow | E2 deck | ✅ covered | § CR-3 — zero overflow asserted for Type/Numpad at 101dp; bounded (`≤16`, measured 11) for Arrows/Fn, with §R8.2's arithmetic in the test comment |
-| populated | E3 chip row | ✅ covered | Always exactly four chips — Ctrl / Alt / Shift / Win — on every pad, in every connection state |
-| partial | E3 chip row | ✅ covered | Four shipped visual states: rest, armed (accent outline), locked (accent fill + 16px `kBg` lock glyph), gated (muted). `minWidth: 48` + `Expanded` absorb the lock glyph without reflow |
-| error | E3 chip row | ✅ covered | Disconnected renders `enabled: false` — muted label, unchanged geometry, no gesture. Never `kError`. See § Color |
-| long-text | E3 chip row | ✅ covered | Four fixed labels; longest is `Shift` (5 chars at 16/600). No localisation in v1.1 |
-| overflow | E3 chip row | 🧪 backstop | The 360dp chip-row overflow is **CHIP-01/CHIP-02, Phase 18**, for all three surfaces at once. Phase 15's obligation is not to make it worse: the raised chip row uses the byte-identical `Padding(16,8)` + four `Expanded` + `SizedBox(8)` shape. Held-out visual check on a real 360dp viewport with the shipped font, at Phase 18 |
-| populated | E4 tab bar | ✅ covered | Four tabs, exactly one selected, always — accent glyph + label + 2px underline vs muted + 1px hairline |
-| overflow | E4 tab bar | ✅ covered | Four `Expanded` cells ⇒ ~90dp each at 360dp for a 24px glyph over a 12px label. Fixed 56dp; its `SafeArea(top: false)` contributes 0 thanks to `removePadding` (§ Geometry rule 3) |
-| long-text | E4 tab bar | ✅ covered | Longest label is `Numpad` (6 chars at 12/400) |
-| error | E4 tab bar | ✅ covered | The tab bar is navigation, not sends — it stays interactive while disconnected, exactly as on both shipped mounts. The caps and chips carry the gating |
-| loading | E1 surface | ✅ covered | No async content. The deck renders at frame one of the raise |
-| error | E1 surface | ✅ covered | No IO on this surface. Disconnected mutes caps and chips; **no connection chrome renders here in any state** (D-15-02); the screen underneath keeps its own and does not reflow (SUM-02) |
-| overflow | E1 surface | ✅ covered | Fixed-height `SizedBox` sized externally and clamped to `available` — it cannot exceed the viewport. Invariant I1 (`surfaceRect.bottom == barRect.top`) pins it, plus the five-device suite (A–E) |
-| long-text | E1 surface | ✅ covered | The surface renders no text of its own |
-| overflow | E5 caps | ✅ covered | `KeyCap.minHeight: 48` is enforced against incoming constraints, so flexible cells shrink harmlessly below the floor on a clamped box (D-15-03). Inflexible siblings are § CR-3 |
-| long-text | E5 caps | ✅ covered | Every face is a fixed ASCII token from `key_rows.dart`; none is user-supplied or localised. The one width-pressured row (Type's 7-across) already relaxes to `minWidth: 40` with 4px horizontal face padding — shipped, unchanged |
-| error | E5 caps | ✅ covered | Disabled → `kMuted` face, press **entry** gated only; `onTapUp`/`onTapCancel`/`dispose` always release (IN-04 / CR-01 stuck-key defence). A mid-press disconnect cannot weld a key down |
-| empty | E6 dead band | ✅ covered | Empty **is** the specified state: 183dp of bare `kSurface`, nothing rendered, nothing tappable (D-15-01/04). 0dp on Arrows/Numpad/Fn, 21dp on device D. Whether it reads as intentional is D-15-18 hardware item 1 |
-| long-text | E6 dead band | ✅ covered | No text. `kKeyboardHint` is not rendered on this mount |
-| empty | E7 hidden field | ✅ covered | Always empty by design — the field drains to the producer and resets on `imeResetTick`. 1×1 and invisible; there is no visual empty state to design |
-| error | E7 hidden field | ✅ covered | The one reachable failure is a dead first keystroke (SURF-04). Prevented by D-15-05 (focus at the tap — legal because the field is already mounted at shell scope) and pinned e2e against `RecordingService.reliable` |
+| overflow | E1 surface | ✅ explicit | Cannot overflow: the surface is a fixed-height `SizedBox` sized **externally** (`surfaceHeight = min(available, 432)`) and clamped to `available`. Invariant I1 (`surfaceRect.bottom == barRect.top`) pins it, plus the five-device suite (A–E) |
+| long-text | E1 surface | ✅ explicit | The surface renders no text of its own. Every string on it belongs to a child already covered: cap faces (E5), chip labels (E3), tab labels (E4), handle semantics (`Dismiss`) |
+| empty | E2 deck | ✅ explicit | Unreachable by construction: `KeyboardPad.values` is a closed enum of four and all four always mount. `keyboard_deck_test.dart` asserts all four |
+| zero-one-many | E2 deck | ✅ explicit | Fixed at four, forever. No add/remove path exists in v1.1. The tab bar divides by `KeyboardPad.values.length`, so a hypothetical fifth would resize rather than overflow |
+| populated | E2 deck | ✅ explicit | Populated is the only state. First-frame correctness is SC3: after a single `pump()` following the raise tap, the stored pad is showing — including the first summon after a cold launch |
+| loading | E2 deck | ✅ explicit | No loading state exists. D-15-07 hoists the prefs read to app start into a synchronous in-memory value; there is no spinner, skeleton or placeholder pad. Pinned by a **read-counting** and a **deliberately slow** `PrefsKv` fake |
+| partial | E2 deck | ✅ explicit | Mid-swipe (between two pads) is the only partial state — shipped `PageView` behaviour, unchanged. `allowImplicitScrolling: false` keeps exactly one neighbour built, and leaving a pad **disposes** its caps, which is the held-key release |
+| error | E2 deck | ✅ explicit | The Overlay-less frame-one crash is the only reachable error and § CR-1 removes it by construction. Assert `takeException()` is null on restore-to-**Type** and restore-to-**Arrows** |
+| overflow | E2 deck | ✅ explicit | § CR-3 — zero overflow asserted for Type/Numpad at 101dp; bounded (`≤16`, measured 11) for Arrows/Fn, with §R8.2's arithmetic in the test comment |
+| long-text | E2 deck | ⊘ dismissed | *Reason:* the deck is a page container and renders no text of its own. All text on it is fixed ASCII owned by children already covered — cap faces (E5 long-text) and tab labels (E4 long-text). No user-supplied or localised string reaches the deck in v1.1 |
+| empty | E3 chip row | ✅ explicit | Unreachable by construction: exactly four chips — Ctrl / Alt / Shift / Win — mount on every pad, in every connection state. No add/remove path exists in v1.1. Same closed-enum guarantee as E2 empty |
+| zero-one-many | E3 chip row | ✅ explicit | Fixed at four, forever. Four `Expanded` cells divide the row width, so a hypothetical fifth would resize rather than overflow. Copy is four fixed **singular** labels — no plural form exists to get wrong |
+| populated | E3 chip row | ✅ explicit | Always exactly four chips — Ctrl / Alt / Shift / Win — on every pad, in every connection state |
+| loading | E3 chip row | ✅ explicit | No loading state. Modifier state lives in-memory in `KeyboardInputController` and the chip row renders its four chips at frame one of the raise with nothing awaited. The controller **survives dismiss** (the host `State` stays mounted), so there is no re-init window on re-summon either |
+| partial | E3 chip row | ✅ explicit | Four shipped visual states: rest, armed (accent outline), locked (accent fill + 16px `kBg` lock glyph), gated (muted). `minWidth: 48` + `Expanded` absorb the lock glyph without reflow |
+| error | E3 chip row | ✅ explicit | Disconnected renders `enabled: false` — muted label, unchanged geometry, no gesture. Never `kError`. See § Color |
+| overflow | E3 chip row | 🧪 backstop | `{ statement: "The 360dp chip-row overflow is CHIP-01/CHIP-02, Phase 18, for all three surfaces at once. Phase 15's obligation is not to make it worse: the raised chip row uses the byte-identical Padding(16,8) + four Expanded + SizedBox(8) shape.", verification: backstop }` — **held-out** visual check on a real 360dp viewport with the shipped font, at Phase 18 |
+| long-text | E3 chip row | ✅ explicit | Four fixed labels; longest is `Shift` (5 chars at 16/600). No localisation in v1.1 |
+| loading | E4 tab bar | ✅ explicit | No loading state and **no placeholder tab**. D-15-07 hoists the pad prefs read to app start into a synchronous in-memory value, so the *correct* tab is already selected on the **first painted frame** of the summon — including the first summon after a cold launch (SC3). Pinned by the single-`pump()` first-frame assertion. A spinner, or a default-to-Type flash that corrects a frame later, would be precisely the restore hop SC3 forbids |
+| overflow | E4 tab bar | ✅ explicit | Four `Expanded` cells ⇒ ~90dp each at 360dp for a 24px glyph over a 12px label. Fixed 56dp; its `SafeArea(top: false)` contributes 0 thanks to `removePadding` (§ Geometry rule 3) |
+| long-text | E4 tab bar | ✅ explicit | Longest label is `Numpad` (6 chars at 12/400). Four fixed labels, no localisation in v1.1 |
+| error | E4 tab bar | ✅ explicit | The tab bar is navigation, not sends — it stays interactive while disconnected, exactly as on both shipped mounts. The caps and chips carry the gating |
+| loading | E5 caps | ✅ explicit | No loading state. Cap faces are compile-time constants in `key_rows.dart`; nothing is fetched or awaited. The muted/disabled face is a **connection** state (§ Color), not a loading state, and it is driven by an already-resolved in-memory value |
+| overflow | E5 caps | ✅ explicit | `KeyCap.minHeight: 48` is enforced against incoming constraints, so flexible cells shrink harmlessly below the floor on a clamped box (D-15-03). Inflexible siblings are § CR-3 |
+| long-text | E5 caps | ✅ explicit | Every face is a fixed ASCII token from `key_rows.dart`; none is user-supplied or localised. The one width-pressured row (Type's 7-across) already relaxes to `minWidth: 40` with 4px horizontal face padding — shipped, unchanged |
+| error | E5 caps | ✅ explicit | Disabled → `kMuted` face, press **entry** gated only; `onTapUp`/`onTapCancel`/`dispose` always release (IN-04 / CR-01 stuck-key defence). A mid-press disconnect cannot weld a key down |
+| overflow | E6 dead band | ✅ explicit | The dead band is layout **residue**, not content, so it cannot overflow: `TypePad(showHint:false)` uses `MainAxisAlignment.end` with no `Expanded`, making the band whatever vertical space the extras row does not consume — 183dp on device A, 21dp on device D, 0dp on Arrows/Numpad/Fn. It is the **first** thing a shrinking viewport consumes; § CR-3 covers what happens once it reaches 0 and the caps themselves are squeezed |
+| long-text | E6 dead band | ✅ explicit | No text. `kKeyboardHint` is not rendered on this mount (`showHint: false`), and its off-palette `_kKeyboardHintColor` must not be pulled in |
+| empty | E7 hidden field | ✅ explicit | Always empty by design — the field drains to the producer and reseeds to `kImeSentinel`. 1×1 and invisible; there is no visual empty state to design. Note it is never *literally* empty: the 8× U+200B sentinel keeps it non-empty so a boundary backspace still emits `bs` |
+| loading | E7 hidden field | ✅ explicit | No loading state, by the very design that makes SURF-04 work: `HiddenTextInput` sits in shell slot 3, mounted from app start, **always** — `findsOneWidget` even while dismissed. There is no "field not ready yet" window, which is exactly why focusing at the raise tap (D-15-05) is legal and why the first keystroke after a summon is never dead |
+| error | E7 hidden field | ✅ explicit | The one reachable failure is a dead first keystroke (SURF-04). Prevented by D-15-05 (focus at the tap — legal because the field is already mounted at shell scope) and pinned e2e against `RecordingService.reliable` |
+| partial | E7 hidden field | ✅ explicit | Partial = an open **IME composing region**. `autocorrect: true` and `enableSuggestions: true` are set, so the IME holds a composing word and `_onChanged` fires per composition update; `computeDiff` emits each delta as `bs`+`ins`, so an autocorrect rewrite reaches the PC as a backspace run followed by the corrected text. Shipped behaviour, inherited byte-identical — the `KeyboardDeck` extraction must not change it (SC5) |
+| overflow | E7 hidden field | ✅ explicit | No **visual** overflow is possible at any content length: the field is a 1×1 `SizedBox` at `opacity: 0` inside `IgnorePointer`, with `showCursor: false`, `decoration: null` and a 1px transparent text style — its content never paints. `enableInteractiveSelection: false` also removes the selection toolbar, so there is no user-reachable paste path into it. **Buffer growth** (the non-visual axis) is the row below |
+| long-text | E7 hidden field | ✅ explicit | **⚑ OWNER DECISION — PURGE ON DISMISS. This is new scope; see the callout below.** |
 
-**Authored rows beyond the closed taxonomy: 8 · 7 explicit · 1 backstop.** Open-axis coverage the
-closed taxonomy does not raise.
+### ⚑ E7 long-text — the accumulating IME buffer (new obligation)
+
+`ImeDiffProducer._committed` **accumulates**: `onChanged` ends with `_committed = next`, and
+`needsReseed` fires only when the user backspaces past the sentinel — **never on length**
+(`diff_ops.dart:47-59`). On both shipped mounts that growth is bounded by one panel-open, because
+`keyboard_panel` / `KeyboardScreen` unmount and dispose the producer. **Phase 15 keeps the host
+`State` mounted across dismiss**, so the buffer's lifetime would otherwise become the whole **app
+session** — leaving a pairing PIN or a password resident in `_committed` *and* in the live
+`TextEditingController` long after the surface is hidden.
+
+**Resolved:** fire `imeResetTick` from the **host's visibility transition**, alongside the SAFE-01
+`dismissed()` modifier release — the same call site D1 already requires this phase to add. This
+reuses the shipped atomic reseed (`_onExternalReset` resets producer *and* controller in one
+synchronous callback, emitting nothing), and makes the roadmap's *"restore layout, reset input
+state"* true for **text** as well as modifiers.
+
+**This revisits an explicit prior decision.** `keyboard_input_controller.dart:141` currently reads
+*"Deliberately does NOT fire `imeResetTick`: that wipe is the CR-01 answer to a dead socket, not
+something hiding the keys earns."* That was decided when *dismiss* meant the docked panel
+collapsing; Phase 15 changes the context it was decided in. **Update that doc comment** in the
+honesty register the file already uses — do not leave it contradicting the code.
+
+**Pin:** a test that types, dismisses **via the bar**, and asserts the producer is back at the
+sentinel and that the purge itself emitted **no** `TextMsg`. Reinforces the credential-boundary row
+below (T-13-04) rather than duplicating it.
+
+### Authored rows beyond the closed taxonomy
+
+Coverage the closed taxonomy does not raise — kept because it is real. **12 rows · 11 explicit ·
+1 backstop.**
 
 | Axis | Element | Status | Resolution / Reason |
 |------|---------|--------|---------------------|
-| accessibility — names | E5 icon caps | 🧪 backstop | § CR-2. Held-out check: a semantics test on the **raised** mount finding `Up` / `Down` / `Left` / `Right` on the Type extras row and the Arrows inverted-T. Absent that evidence this is a knowing regression, not a silent pass |
-| accessibility — the credential boundary | E7 hidden field | ✅ covered | T-13-04 is **binding and must not weaken**: shell slot 3 carries no `Semantics` label of its own, `HiddenTextInput`'s `ExcludeSemantics` stays, and the shell logs nothing about focus or text. A pairing PIN typed on the phone must never reach the semantics tree or a log |
-| accessibility — dismissal | E1 / handle | ✅ covered | SUM-05's 48×48 handle carries `Semantics(label: 'Dismiss')` and is assistive-service drivable. It remains one of exactly three dismiss routes, all available on this surface |
-| accessibility — touch targets | E3 / E5 | ✅ covered | 48dp height floor on every cap and chip, never relaxed. Width relaxes to 40dp on the Type 7-across row only (documented exception, shipped) |
-| reduced motion | E1 / E2 | ✅ covered | No new animation primitive; no `disableAnimations` branch. The 200/150ms translate carries no parallax, scale, blur or opacity |
-| offline | E2 / E3 / E5 | ✅ covered | Muted, not red; geometry identical between states; **no connection chrome on the surface in any state** (D-15-02) |
-| concurrency | E1 / E7 | ✅ covered | D-15-15's mount-depth counter makes two live `KeyboardInputController`s unreachable **via the bar**, and D-15-16 makes "depth > 0 ⇔ no raised keyboard" hold in both directions. The pre-existing route-stacking path (`BubbleScaffold._openFullTrackpad`) is **out of scope and logged** — Phase 16 deletes the code that reaches it |
-| power / keep-awake | E1 | ✅ covered | The raised keyboard adds **no** keep-awake hold of its own; whatever the two shipped keyboard mounts do today is inherited unchanged. The deck unmounting at lower-animation-**end** costs 150ms of subscription, not a battery path |
+| loading *(beyond taxonomy — `static-content`)* | E1 surface | ✅ explicit | No async content. The deck renders at frame one of the raise |
+| error *(beyond taxonomy — `static-content`)* | E1 surface | ✅ explicit | No IO on this surface. Disconnected mutes caps and chips; **no connection chrome renders here in any state** (D-15-02); the screen underneath keeps its own and does not reflow (SUM-02) |
+| populated *(beyond taxonomy — `nav`)* | E4 tab bar | ✅ explicit | Four tabs, exactly one selected, always — accent glyph + label + 2px underline vs muted + 1px hairline |
+| empty *(beyond taxonomy — `static-content`)* | E6 dead band | ✅ explicit | Empty **is** the specified state: 183dp of bare `kSurface`, nothing rendered, nothing tappable (D-15-01/04). 0dp on Arrows/Numpad/Fn, 21dp on device D. Whether it reads as intentional is D-15-18 hardware item 1 |
+| accessibility — names | E5 icon caps | 🧪 backstop | `{ statement: "§ CR-2 adds semanticLabel to the one icon-only KeyCap Icon(...), restoring the accessible name that TooltipVisibility(visible:false) removes from eight caps.", verification: backstop }` — **held-out** semantics test on the **raised** mount finding `Up` / `Down` / `Left` / `Right` on the Type extras row and the Arrows inverted-T. Absent that evidence this is a knowing regression, not a silent pass |
+| accessibility — the credential boundary | E7 hidden field | ✅ explicit | T-13-04 is **binding and must not weaken**: shell slot 3 carries no `Semantics` label of its own, `HiddenTextInput`'s `ExcludeSemantics` stays, and the shell logs nothing about focus or text. A pairing PIN typed on the phone must never reach the semantics tree or a log. The E7 long-text purge above closes the *residency* half of the same threat |
+| accessibility — dismissal | E1 / handle | ✅ explicit | SUM-05's 48×48 handle carries `Semantics(label: 'Dismiss')` and is assistive-service drivable. It remains one of exactly three dismiss routes, all available on this surface |
+| accessibility — touch targets | E3 / E5 | ✅ explicit | 48dp height floor on every cap and chip, never relaxed. Width relaxes to 40dp on the Type 7-across row only (documented exception, shipped) |
+| reduced motion | E1 / E2 | ✅ explicit | No new animation primitive; no `disableAnimations` branch. The 200/150ms translate carries no parallax, scale, blur or opacity |
+| offline | E2 / E3 / E5 | ✅ explicit | Muted, not red; geometry identical between states; **no connection chrome on the surface in any state** (D-15-02) |
+| concurrency | E1 / E7 | ✅ explicit | D-15-15's mount-depth counter makes two live `KeyboardInputController`s unreachable **via the bar**, and D-15-16 makes "depth > 0 ⇔ no raised keyboard" hold in both directions. The pre-existing route-stacking path (`BubbleScaffold._openFullTrackpad`) is **out of scope and logged** — Phase 16 deletes the code that reaches it |
+| power / keep-awake | E1 | ✅ explicit | The raised keyboard adds **no** keep-awake hold of its own; whatever the two shipped keyboard mounts do today is inherited unchanged. The deck unmounting at lower-animation-**end** costs 150ms of subscription, not a battery path |
 
 ---
 
@@ -693,18 +744,36 @@ silently matches NOTHING is worse than no guard*):
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: **PASS**
+- [x] Dimension 2 Visuals: **FLAG** (non-blocking — see the two recommendations below)
+- [x] Dimension 3 Color: **PASS**
+- [x] Dimension 4 Typography: **PASS**
+- [x] Dimension 5 Spacing: **PASS**
+- [x] Dimension 6 Registry Safety: **PASS**
 
-**Approval:** pending
+**Approval:** APPROVED by gsd-ui-checker, 2026-08-25. Six dimensions evaluated, zero BLOCKs.
+
+**Dimension 2 FLAG — two non-blocking recommendations:**
+
+1. **No focal point is named.** The spec implies one — the selected tab is the sole resting accent
+   element (§ Color accent budget) — but never says which element is the primary visual anchor.
+   The accent-reserved list constrains the executor enough that a guess cannot go far wrong; one
+   sentence in § Geometry or § Color would close it.
+2. **Eight icon-only caps depend on § CR-2.** CR-2 resolves the lost accessible name correctly via
+   `Icon(semanticLabel:)` and marks the a11y check as a held-out backstop. The FLAG is on the
+   recorded owner-declinable fallback: if the owner declines the shared-file edit, Phase 15 ships
+   eight unnamed controls. **The planner must surface that choice to the owner rather than
+   defaulting to the fallback.**
+
+**UI-consideration probe (post-verification, `ui-consideration-probe.cjs`):** 34 applicable ·
+34 resolved · **0 unresolved** — 32 explicit, 1 backstop (E3 chip-row overflow → Phase 18), 1
+dismissed with reason (E2 long-text). Element kinds author-confirmed; propose-then-confirm run.
+The probe raised **11** considerations the authored table did not cover; all 11 are resolved in
+§ UI Considerations, one of which (E7 long-text) is **new scope** — see item 7 below.
 
 ---
 
-### Six things the planner must carry forward
+### Seven things the planner must carry forward
 
 1. **`TooltipVisibility(visible: false)` is a frame-one correctness fix on the DEFAULT pad, not a
    taste call** (§ CR-1). It goes outside `KeyboardDeck`. Test Type *and* Arrows.
@@ -726,3 +795,12 @@ silently matches NOTHING is worse than no guard*):
    as *one* motion with two clocks running; (3) is 263dp of pad enough for real Numpad/Fn use —
    i.e. is `kSummonKeyboardHeight = 432` right now that it holds content, having never been judged
    loaded.
+7. **Purge the IME buffer on dismiss — NEW SCOPE from the UI-consideration probe**
+   (§ UI Considerations → E7 long-text). Fire `imeResetTick` from the **host's visibility
+   transition**, at the same call site D1 already requires for `dismissed()`. `ImeDiffProducer.
+   _committed` accumulates and only reseeds on a boundary backspace, so under the stay-mounted host
+   it would hold typed text — a pairing PIN included — for the whole app session, where both
+   shipped mounts bounded it to one panel-open. This **revisits the explicit decision at
+   `keyboard_input_controller.dart:141`**; update that doc comment too, in the honesty register the
+   file already uses. Pin with a test that types, dismisses via the bar, and asserts the producer
+   is back at the sentinel having emitted **no** `TextMsg`.
