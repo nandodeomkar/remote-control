@@ -5,8 +5,8 @@ milestone_name: The Summon Bar
 current_phase: 15
 current_phase_name: Raised Keyboard
 status: planning
-stopped_at: Completed 14-01-PLAN.md — raised trackpad tracer green (998 tests)
-last_updated: "2026-08-24T15:17:24.079Z"
+stopped_at: Phase 15 context gathered
+last_updated: "2026-08-25T01:04:32.079Z"
 progress:
   total_phases: 6
   completed_phases: 2
@@ -602,9 +602,9 @@ plus the audit's own tech-debt list.
 
 ## Session Continuity
 
-Last session: 2026-08-15T13:14:18.084Z
-Stopped at: Completed 14-01-PLAN.md — raised trackpad tracer green (998 tests)
-Resume file: None
+Last session: 2026-08-25T01:04:32.031Z
+Stopped at: Phase 15 context gathered
+Resume file: .planning/phases/15-raised-keyboard/15-CONTEXT.md
 
 Previous session: 2026-08-12T16:20:00.000Z — quick 260812-tsw closed the last pending
 todo (a dismissed keyboard panel releases a locked modifier on the PC); v1.0 was closed
