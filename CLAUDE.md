@@ -14,7 +14,7 @@ An Android app that turns a phone into a wireless mouse, keyboard, and control c
 - **Transport**: WebSocket only (JSON + 9-byte binary mouse frames), UDP broadcast discovery — locked by spec; transport abstracted so UDP input channel can be added later
 - **Security**: PIN pairing (6-digit, 60s expiry, lockout), SHA-256-hashed tokens, LAN-only binding, power actions double-confirmed — locked by spec
 - **Performance**: cursor response visually instant on same LAN (<30ms end-to-end)
-- **UI**: dark minimal theme (#0E0F12, blue accent), dashboard home + persistent trackpad quick-bar — locked by mockup selections
+- **UI**: dark minimal theme (#0F0F0F, blue accent), dashboard home + persistent trackpad quick-bar — locked by mockup selections
 
 <!-- GSD:project-end -->
 

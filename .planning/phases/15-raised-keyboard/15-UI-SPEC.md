@@ -127,6 +127,13 @@ shipped keyboard mounts already do.**
 **Zero palette changes. No new local `const Color` anywhere.** Every colour below is an existing
 `tokens.dart` const already used by the two shipped keyboard mounts.
 
+> **Superseded hex values (quick 261201-mue, 2026-12-01):** the hexes in this section predate the
+> neutral palette. The tokens are unchanged by NAME, so consume them by name (`kBg`, `kSurface`,
+> `kHairline`, `kText`, `kMuted`, `kAccent`, `kError`) and never by hex.
+> `app/remote_control/lib/theme/tokens.dart` is the source of truth. Current values: `kBg` #0F0F0F,
+> `kSurface` #181818, `kHairline` #2D2D2D, `kText` #E8E8E8, `kMuted` #919191; `kAccent` and `kError`
+> unchanged.
+
 | Role | Value | Token | Usage on this surface |
 |------|-------|-------|----------------------|
 | Dominant (60%) | `#0E0F12` | `kBg` | The tab bar's fill (`ColoredBox` inside `KeyboardTabBar`); the bar beneath; everything behind the surface |
