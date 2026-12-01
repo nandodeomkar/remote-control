@@ -1,12 +1,13 @@
 ---
-gsd_state_version: 1.0
+gsd_state_version: "1.0"
 milestone: v1.1
-milestone_name: The Summon Bar
+milestone_name: The Summon Bar (Phases 13-18)
 current_phase: 15
 current_phase_name: Raised Keyboard
 status: planning
 stopped_at: Phase 15 UI-SPEC approved
-last_updated: "2026-08-25T02:20:47.208Z"
+last_updated: "2026-12-01T14:16:26.855Z"
+state_head: 70588bc7b2af2ed5b25462bf46e610d7570bdecf
 progress:
   total_phases: 6
   completed_phases: 2
@@ -578,6 +579,7 @@ Recent decisions affecting current work:
 | 260812-uge | Drop reliable frames sent while disconnected — `SendPolicy.channelUp` makes a no-socket send a DROP instead of a deferred delivery, so nothing typed, clicked or confirmed during an outage is replayed into whatever window is focused at re-auth (`power`+`confirm` rode this queue too); knowingly reverses the phase-3 lossless-blip rule, handshake window still queues (877 tests, was 872; analyze clean) | 2026-08-12 | 991860f | [260812-uge-drop-reliable-frames-sent-while-disconne](./quick/260812-uge-drop-reliable-frames-sent-while-disconne/) |
 | 260812-uq8 | Replace the no-socket drop with a 5s reliable-queue TTL — takes the option `260812-uge` rejected: `SendPolicy` loses `channelUp`, gains the house `nowMillis` seam + a 5s `ttl`, and ages frames out by their queued-at stamp (expiry runs before the `maxQueue` bound so corpses cannot overflow a live frame). Backoff being 1/2/4/8s ±20%, 5s covers a blip recovering on redial #1–#2 and stops short of #3, restoring the phase-3 lossless-blip rule; a late replay stays impossible. The queue now outlives a teardown, so it gained an owner — `_queuedForKey` clears it on a target switch and `CloseEffect` clears it on explicit disconnect, or a frame typed at PC A would land on PC B (882 tests, was 877; analyze clean) | 2026-08-12 | 18346b3 | [260812-uq8-replace-the-no-socket-drop-with-a-5s-rel](./quick/260812-uq8-replace-the-no-socket-drop-with-a-5s-rel/) |
 | 260815-a27 | Size the tray flyout to its measured content instead of a hardcoded 398px — the connected-device card is conditional (~60px), so with a phone connected the fixed non-resizable window clipped its own bottom: `Settings` was sliced in half and `Quit` was unreachable, meaning the tray offered no way to quit during any UAT session. `next_height`/`anchor_bottom_right` are pure and tested (7 tests); the re-anchor is load-bearing rather than polish because winit's `request_inner_size` passes `SWP_NOMOVE`, so sizing alone would grow the window downward under the taskbar. Confirmed on hardware against the v1.7.1 install (130 server-windows tests, 327 workspace; release build zero warnings) | 2026-08-15 | 8cb9fd5, 33b15d5 | [260815-a27-fix-tray-flyout-clipping-its-bottom-rows](./quick/260815-a27-fix-tray-flyout-clipping-its-bottom-rows/) |
+| 261201-mue | Replace the blue-tinted palette with neutral greys and a hand-written Material scheme (reverses D-12) | 2026-12-01 | 70588bc | [261201-mue-replace-the-blue-tinted-palette-with-neu](./quick/261201-mue-replace-the-blue-tinted-palette-with-neu/) |
 
 ## Deferred Items
 

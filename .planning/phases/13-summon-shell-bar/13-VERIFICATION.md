@@ -1,7 +1,8 @@
 ---
 phase: 13-summon-shell-bar
 verified: 2026-08-15T02:30:00Z
-status: passed-with-concerns
+status: passed
+# status was passed-with-concerns until 2026-12-01. Normalised on the owner's instruction because gsd-core now accepts only passed, gaps_found or human_needed. The non-blocking concerns below are unchanged.
 score: 10/10 requirements delivered · 5/5 success criteria met
 blocks_phase_14: false
 verification_mode: initial
