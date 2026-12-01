@@ -94,7 +94,8 @@ void main() {
       expect(kTrackpadDotTileFull, 24);
       expect(kTrackpadDotTileWindow, 22);
       expect(kTrackpadDotRadius, 1.2);
-      expect(kTrackpadHintColor, const Color(0xFF4A505C));
+      // The hint was neutralised to #505050 by quick 261201-mue.
+      expect(kTrackpadHintColor, const Color(0xFF505050));
     });
 
     test('shouldRepaint is true iff the tile changed', () {

@@ -29,9 +29,10 @@ import '../theme/tokens.dart';
 
 // Colors not covered by the D-12 token set (amber "reconnecting" state, the
 // translucent chip fill) stay local — the guard test only forbids the LOCKED
-// palette hex literals, not every color in the app.
+// palette hex literals, not every color in the app. The chip fill is kBg at
+// 80% alpha and must track kBg (neutralised by quick 261201-mue).
 const Color _reconnectingColor = Color(0xFFE8A33D);
-const Color _chipFill = Color(0xCC0E0F12);
+const Color _chipFill = Color(0xCC0F0F0F);
 
 /// Chip color-transition budget (UI-SPEC: 200ms ease, color only).
 const Duration _kChipColorEase = Duration(milliseconds: 200);
@@ -43,7 +44,7 @@ const Duration _kBannerSlideIn = Duration(milliseconds: 150);
 ///
 /// Latency renders ONLY while connected ('--' until the probe has samples).
 /// State colors per the locked table: connected #4C8DFF, reconnecting
-/// #E8A33D, disconnected #6B7280. Reads happen on the [kHudReadThrottle]
+/// #E8A33D, disconnected #919191. Reads happen on the [kHudReadThrottle]
 /// poll — never on the hot move path.
 class ConnectionHeaderChip extends StatefulWidget {
   /// Supplies the current chip status (read on the throttle tick).
@@ -173,7 +174,7 @@ class _ConnectionHeaderChipState extends State<ConnectionHeaderChip> {
   }
 }
 
-/// The D-04 non-blocking drop strip: #16181D surface with #2A2D34 top+bottom
+/// The D-04 non-blocking drop strip: #181818 surface with #2D2D2D top+bottom
 /// hairlines, amber wifi-off icon, 'Reconnecting…' text, and a trailing
 /// 'Retry now' TextButton (accent text, ≥48px target). Never a dialog.
 class ReconnectingBanner extends StatelessWidget {

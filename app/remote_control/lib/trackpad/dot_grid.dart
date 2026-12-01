@@ -1,7 +1,7 @@
 /// Dot-grid trackpad texture (Phase 09 headline delta).
 ///
 /// The approved prototype textures BOTH trackpad surfaces with a repeating
-/// radial-gradient dot grid over the `#0E0F12` base:
+/// radial-gradient dot grid over the [kBg] base (`#0F0F0F`):
 ///
 /// - full Trackpad surface — `background-size:24px 24px` (Prototype.dc.html
 ///   line 99);
@@ -9,9 +9,10 @@
 ///
 /// with the dot itself `radial-gradient(circle at center,
 /// rgba(255,255,255,0.045) 1.2px, transparent 1.2px)` — a 1.2px-radius dot at
-/// white @ 4.5% opacity. The trackpad hint text takes `#4a505c` (lines 107 /
-/// 130), a NON-token hue that mirrors `connection_header.dart`'s local-const
-/// pattern.
+/// white @ 4.5% opacity. The trackpad hint text takes `#505050` (the
+/// prototype's `#4a505c`, lines 107 / 130, neutralised at the same tone by
+/// quick 261201-mue), a NON-token grey that mirrors `connection_header.dart`'s
+/// local-const pattern.
 ///
 /// [DotGridPainter] is a LEAF [CustomPainter]: it paints the base fill + the
 /// dots and has no child and no `hitTest`, so mounted UNDER the raw `Listener`
@@ -19,9 +20,9 @@
 /// still reach the cursor engine — proven in `dot_grid_test.dart`).
 ///
 /// ZERO locked-token change: the dot literal `Color.fromRGBO(255,255,255,0.045)`
-/// and the hint `Color(0xFF4A505C)` are neither of the seven `tokens.dart`
-/// consts, so the D-12 theme-token guard is not tripped. The base fill consumes
-/// the imported [kBg] symbol — never a raw `0xFF0E0F12` literal.
+/// and the hint `#505050` are neither of the seven `tokens.dart` consts, so
+/// the D-12 theme-token guard is not tripped. The base fill consumes the
+/// imported [kBg] symbol — never a raw hex literal.
 library;
 
 import 'package:flutter/material.dart';
@@ -37,9 +38,10 @@ const double kTrackpadDotTileWindow = 22;
 /// Dot radius in logical px (Prototype `1.2px`).
 const double kTrackpadDotRadius = 1.2;
 
-/// Trackpad surface hint text color (Prototype lines 107 / 130, `#4a505c`).
-/// A non-token hue — deliberately NOT one of the seven locked palette consts.
-const Color kTrackpadHintColor = Color(0xFF4A505C);
+/// Trackpad surface hint text color — `#505050`, the prototype's `#4a505c`
+/// (lines 107 / 130) neutralised at the same tone by quick 261201-mue. A
+/// non-token grey — deliberately NOT one of the seven locked palette consts.
+const Color kTrackpadHintColor = Color(0xFF505050);
 
 /// The dot color: white @ 4.5% opacity (Prototype `rgba(255,255,255,0.045)`).
 const Color _kDotColor = Color.fromRGBO(255, 255, 255, 0.045);
@@ -57,7 +59,7 @@ class DotGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Base fill first (the `#0E0F12` surface) via the imported token symbol.
+    // Base fill first (the [kBg] `#0F0F0F` surface) via the imported token.
     final basePaint = Paint()..color = kBg;
     canvas.drawRect(Offset.zero & size, basePaint);
 

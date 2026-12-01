@@ -44,11 +44,12 @@ import 'key_rows.dart';
 const String kKeyboardHint =
     'The system keyboard handles typing. These are the extra keys.';
 
-/// Hint text color (Prototype line 130, `#4a505c`). A local non-token const
+/// Hint text color. The prototype's `#4a505c` (line 130) was neutralised to
+/// `#505050` at the same tone by quick 261201-mue. A local non-token const
 /// mirroring `connection_header`/`dot_grid`'s pattern — it is NOT one of the
 /// seven D-12 locked tokens, so it must not live in `tokens.dart` and does not
 /// trip the palette guard. Grandfathered at 13/400 (UI-SPEC §Typography).
-const Color _kKeyboardHintColor = Color(0xFF4A505C);
+const Color _kKeyboardHintColor = Color(0xFF505050);
 
 /// Bottom-tab labels (UI-SPEC §Bottom tab bar). No inline copy literals.
 const Map<KeyboardPad, String> kKeyboardTabLabels = {
