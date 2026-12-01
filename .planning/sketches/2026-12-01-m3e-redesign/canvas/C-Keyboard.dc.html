@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C · Shortcuts + keyboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#EDC06C}a:hover{color:#FFDEA6}
+button{font:inherit;border:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17130B; color: #ECE1D4; font-family: 'Roboto Flex', Roboto, system-ui, sans-serif; padding-top: 48px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1"><span style="font-size: 20px; font-weight: 700">Windows PC</span><span style="font-size: 13px; color: #D1C5B4; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums"><span style="width: 8px; height: 8px; border-radius: 4px; background: #EDC06C"></span>Connected · 6 ms</span></div>
+<button aria-label="Settings" style="width: 48px; height: 48px; border-radius: 24px; background: #2F2921; color: #ECE1D4; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
+</div>
+<div style="display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none">
+<button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Media</button>
+<button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Presenter</button>
+<button aria-pressed="true" style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 20px; background: #EDC06C; color: #412D00; font-size: 14px; font-weight: 650">Shortcuts</button>
+<button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Apps</button>
+<button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Clipboard</button>
+<button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Browser</button>
+<button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Power</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Copy</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Paste</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Undo</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Redo</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Select all</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Find</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Snap left</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Snap right</button>
+<button style="height: 44px; border-radius: 12px; background: #2F2921; color: #ECE1D4; font-size: 13px; font-weight: 600">Show desktop</button>
+</div>
+</div>
+<div style="margin-top: auto; height: 500px; box-sizing: border-box; background: #2F2921; border-radius: 32px 32px 0 0; padding: 10px 12px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="align-self: center; width: 32px; height: 4px; border-radius: 2px; background: #9A8F80"></div>
+<div style="display: flex; gap: 2px; height: 44px">
+<button aria-pressed="false" style="flex: 1; border-radius: 22px 6px 6px 22px; background: #3A342B; color: #D1C5B4; font-size: 14px; font-weight: 600">Trackpad</button>
+<button aria-pressed="true" style="flex: 1; border-radius: 6px 22px 22px 6px; background: #54452A; color: #F7DFBB; font-size: 14px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Keyboard</button>
+</div>
+<div style="display: flex; gap: 6px; height: 44px">
+<button aria-pressed="true" style="flex: 1; border-radius: 12px; background: #5D4200; color: #FFDEA6; font-size: 14px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Ctrl</button>
+<button aria-pressed="false" style="flex: 1; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Alt</button>
+<button aria-pressed="false" style="flex: 1; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Shift</button>
+<button aria-pressed="false" style="flex: 1; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px #4E4639; color: #D1C5B4; font-size: 14px; font-weight: 600">Win</button>
+</div>
+<div style="display: flex; gap: 2px; height: 44px">
+<button style="flex: 1; border-radius: 22px 6px 6px 22px; background: #3A342B; color: #D1C5B4; font-size: 13px; font-weight: 600">Type</button>
+<button aria-pressed="true" style="flex: 1; border-radius: 22px; background: #EDC06C; color: #412D00; font-size: 13px; font-weight: 700">Arrows</button>
+<button style="flex: 1; border-radius: 6px; background: #3A342B; color: #D1C5B4; font-size: 13px; font-weight: 600">Numpad</button>
+<button style="flex: 1; border-radius: 6px 22px 22px 6px; background: #3A342B; color: #D1C5B4; font-size: 13px; font-weight: 600">Fn</button>
+</div>
+<div style="flex: 1; border-radius: 24px; background: #241F17; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 8px">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<button style="height: 48px; border-radius: 14px; background: #3A342B; color: #ECE1D4; font-size: 14px; font-weight: 600">Home</button>
+<button style="height: 48px; border-radius: 14px; background: #3A342B; color: #ECE1D4; font-size: 14px; font-weight: 600">End</button>
+<button style="height: 48px; border-radius: 14px; background: #3A342B; color: #ECE1D4; font-size: 14px; font-weight: 600">PgUp</button>
+<button style="height: 48px; border-radius: 14px; background: #3A342B; color: #ECE1D4; font-size: 14px; font-weight: 600">PgDn</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<div aria-hidden="true"></div>
+<button aria-label="Up" style="height: 72px; border-radius: 20px; background: #54452A; color: #F7DFBB; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+<div aria-hidden="true"></div>
+<button aria-label="Left" style="height: 72px; border-radius: 20px; background: #54452A; color: #F7DFBB; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button aria-label="Down" style="height: 72px; border-radius: 20px; background: #54452A; color: #F7DFBB; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button aria-label="Right" style="height: 72px; border-radius: 20px; background: #54452A; color: #F7DFBB; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

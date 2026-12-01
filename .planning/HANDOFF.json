@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-01T15:30:55.449Z",
+  "context": "sketch",
+  "phase": null,
+  "phase_name": null,
+  "phase_dir": null,
+  "sketch_dir": ".planning/sketches/2026-12-01-m3e-redesign",
+  "handoff_md": ".planning/sketches/.continue-here.md",
+  "plan": null,
+  "task": 3,
+  "total_tasks": 5,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "Explore three Material 3 Expressive directions on the design canvas (A Pixel Tonal, B Signal, C Split Deck)", "status": "done"},
+    {"id": 2, "name": "Owner picks a direction", "status": "done", "result": "C layout (Split Deck) + B look (Signal)"}
+  ],
+  "remaining_tasks": [
+    {"id": 3, "name": "Refinement round on the canvas: re-skin the C boards in Signal tokens; draw Power, Apps, Clipboard, Browser, Settings/Updates, device list + pairing, connection states; settle the open questions", "status": "not_started"},
+    {"id": 4, "name": "Promote to the roadmap (supersedes the Summon Bar phases 15-18 and the hub grid) and record the Key Decision as a reversal", "status": "not_started"},
+    {"id": 5, "name": "Implement through GSD phases (token re-cut, Roboto Flex, split shell, input deck, tool panes, tests)", "status": "not_started"}
+  ],
+  "blockers": [],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Answer the open questions in the sketch README (resizable deck, full-screen trackpad mode, Power treatment, landscape)", "context": "inputs for the refinement round", "blocking": false},
+    {"action": "Run the 30-second QR test in .planning/todos/pending/2026-12-01-qr-pairing-does-not-work.md", "context": "needs the phone and the PC; narrows QR pairing to one of three causes", "blocking": false},
+    {"action": "Optionally delete app/remote_control/android/key.properties", "context": "it holds the signing password in plain text; keeping it makes the next release one command", "blocking": false}
+  ],
+  "decisions": [
+    {"decision": "Redesign direction: C's Split Deck layout with B's Signal look", "rationale": "C fixes navigation (tool + input on one screen, nothing covers anything; the owner's own 2026-08-24 idea); B continues 1.8.0's true neutrals with a single accent", "phase": null},
+    {"decision": "Stay on Material 3 Expressive", "rationale": "Google's current Android design system (Android 16, 2025); Android 17 only adds system-UI blur", "phase": null},
+    {"decision": "Keep quick 261201-mue's palette principle (true neutrals, hand-written ColorScheme, no fromSeed) and change only the values to the Signal tokens; #4C8DFF retires as the accent", "rationale": "the principle removed the purple cast; the values follow the new look", "phase": null},
+    {"decision": "Released 1.8.0 straight to stable", "rationale": "owner's choice; ships Phase 14's raised trackpad and the true-neutral palette", "phase": null}
+  ],
+  "uncommitted_files": [],
+  "next_action": "Read .planning/sketches/.continue-here.md and the sketch README, open the canvas (Artifact read on https://claude.ai/artifact/MfkFf1C6WJWx6p5nUvuT9K), ask the owner the open questions, then add C x B boards (re-skin C-Presenter, C-Keyboard and Main's C screen) and draw the remaining screens.",
+  "context_notes": "Not phase work: a design sketch that will become a roadmap change. Nothing in app code is pending; master was clean at 945ba8e (release v1.8.0) before this handoff commit, and the handoff commit is local only (not pushed). The other findings from the same session are pending todos (QR pairing, WiFi frame flood, PC tray palette, stale hex comments, stale README) and a release-environment note in .planning/notes/."
+}
