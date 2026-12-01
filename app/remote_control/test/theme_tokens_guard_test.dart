@@ -2,7 +2,7 @@
 // migrated onto the single `theme/tokens.dart` palette source: no `.dart`
 // file under `lib/` (other than tokens.dart itself) may re-declare one of the
 // LOCKED palette hex literals. A future screen that copy-pastes a
-// `const Color _bg = Color(0xFF0E0F12)` block instead of importing the
+// `const Color _bg = Color(0xFF0F0F0F)` block instead of importing the
 // tokens fails this test immediately.
 //
 // Doc-comment mentions of the hex values (e.g. `/// ... #16181D ...`) are
@@ -17,11 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// `.dart` file under `lib/` other than tokens.dart itself must never contain
 /// one of these as a Dart hex-color literal.
 const List<String> kLockedPaletteLiterals = [
-  '0xFF0E0F12', // kBg
-  '0xFF16181D', // kSurface
-  '0xFF2A2D34', // kHairline
-  '0xFFE6E8EB', // kText
-  '0xFF6B7280', // kMuted
+  '0xFF0F0F0F', // kBg
+  '0xFF181818', // kSurface
+  '0xFF2D2D2D', // kHairline
+  '0xFFE8E8E8', // kText
+  '0xFF919191', // kMuted
   '0xFF4C8DFF', // kAccent
   '0xFFFF6B6B', // kError
 ];

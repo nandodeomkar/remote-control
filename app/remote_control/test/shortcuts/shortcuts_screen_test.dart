@@ -339,7 +339,7 @@ void main() {
 
       // Gated content renders kMuted, not red.
       final effect = t.widget<Text>(find.text('Show desktop'));
-      expect(effect.style?.color, const Color(0xFF6B7280));
+      expect(effect.style?.color, const Color(0xFF919191));
 
       await t.pumpWidget(const SizedBox());
     });

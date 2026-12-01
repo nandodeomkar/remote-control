@@ -3,7 +3,7 @@
 /// Four behavior groups per the plan:
 ///  1. Connected state: dot+word in #4C8DFF, '· {p50} ms' tabular, '--' when
 ///     the probe has no samples yet.
-///  2. Reconnecting (#E8A33D) and Disconnected (#6B7280) states hide latency.
+///  2. Reconnecting (#E8A33D) and Disconnected (#919191) states hide latency.
 ///  3. Throttle proof: the chip polls on [kHudReadThrottle] — a probe value
 ///     change is invisible before the tick and visible after it.
 ///  4. ReconnectingBanner renders the locked copy with a 'Retry now'
@@ -23,7 +23,7 @@ import 'package:remote_control/widgets/connection_header.dart';
 // UI-SPEC locked state colors.
 const Color _connectedColor = Color(0xFF4C8DFF);
 const Color _reconnectingColor = Color(0xFFE8A33D);
-const Color _disconnectedColor = Color(0xFF6B7280);
+const Color _disconnectedColor = Color(0xFF919191);
 
 Widget _host(Widget child) {
   return MaterialApp(
