@@ -111,7 +111,13 @@ const double _kDigitLabelSize = 28;
 const double _kLargeIconSize = 28;
 
 /// The bottom tab bar's height (excluding the bottom SafeArea inset).
-const double _kTabBarHeight = 56;
+///
+/// PUBLIC since Phase 15 (15-UI-SPEC § Geometry rule 2): the raised keyboard's
+/// test-only `summonPadHeight` derives its expected pad viewport from this
+/// named const rather than a literal — chrome constants are public exactly
+/// when a test asserts against them. A pure visibility change; the value and
+/// every layout that reads it are unchanged.
+const double kKeyboardTabBarHeight = 56;
 
 /// Tab icon size (UI-SPEC §Bottom tab bar).
 const double _kTabIconSize = 24;
@@ -145,9 +151,15 @@ const double _kTabHairlineWidth = 1;
 /// The panel's 1px top hairline (continuous with the trackpad above).
 const double _kPanelHairline = 1;
 
-/// The panel's modifier-chip row: ModifierChip's 48px floor + 8px top and
-/// bottom padding.
-const double _kPanelChipRowHeight = 64;
+/// The modifier-chip row every keyboard mount renders: ModifierChip's 48px
+/// floor + 8px top and bottom padding.
+///
+/// PUBLIC and renamed since Phase 15 (it was the private
+/// `_kPanelChipRowHeight`): the row is now built once by `KeyboardDeck` for
+/// all three mounts, and the raised keyboard's test-only `summonPadHeight`
+/// derives from it. A pure visibility change — nothing lays out from it in
+/// production except [kPanelChromeHeight], whose value is unchanged.
+const double kKeyboardChipRowHeight = 64;
 
 /// Chosen target — the Numpad pad's row height inside the docked panel.
 const double _kPanelNumpadRowTarget = 64;
@@ -160,7 +172,7 @@ const double _kPanelArrowCellTarget = 76;
 /// (1 + 64 + 56 = 121). Everything inside the animating box except the pad
 /// viewport, so a rendered panel measures `kPanelChromeHeight + viewport`.
 const double kPanelChromeHeight =
-    _kPanelHairline + _kPanelChipRowHeight + _kTabBarHeight;
+    _kPanelHairline + kKeyboardChipRowHeight + kKeyboardTabBarHeight;
 
 /// The always-mounted hidden IME sliver, which lives OUTSIDE the animating
 /// chrome (Pitfall 6 — its input connection must survive both the collapse
@@ -352,7 +364,7 @@ class KeyboardTabBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: _kTabBarHeight,
+          height: kKeyboardTabBarHeight,
           child: Row(
             children: [
               for (final pad in KeyboardPad.values)

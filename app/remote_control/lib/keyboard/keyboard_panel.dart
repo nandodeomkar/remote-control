@@ -63,14 +63,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:remote_protocol/remote_protocol.dart';
 
 import '../settings/haptics.dart';
+import '../shell/summon_scope.dart';
 import '../theme/tokens.dart';
 import 'diff_ops.dart';
 import 'hidden_text_input.dart';
 import 'key_pads.dart';
 import 'key_rows.dart';
+import 'keyboard_deck.dart';
 import 'keyboard_input_controller.dart';
-import 'modifier_chip.dart';
-import 'modifier_fsm.dart';
 
 /// The expandable keyboard panel (D-07 shell + the D-92 four-pad deck).
 class KeyboardPanel extends ConsumerStatefulWidget {
@@ -145,6 +145,11 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
   /// is held here and applied the moment the deck exists.
   KeyboardPad? _pendingRestore;
 
+  /// The summon shell's controller, or null when this panel is mounted
+  /// without one (its own widget suites pump a bare app). Cached at
+  /// `initState` because an inherited lookup is illegal in `dispose`.
+  SummonShellController? _shell;
+
   KeyboardPad get _pad => KeyboardPad.values[_currentPage];
 
   @override
@@ -155,6 +160,12 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
     // NOT rebuild on metric changes — this observer is the other half of
     // that read. Without it the panel never learns the IME rose or fell.
     WidgetsBinding.instance.addObserver(this);
+
+    // D-15-15: an EXPANDED panel is a live keyboard, a collapsed one is not —
+    // the count follows the `expanded` edges (here, didUpdateWidget, dispose).
+    // Non-subscribing, nullable lookup: the panel's own suites pump no shell.
+    _shell = context.getInheritedWidgetOfExactType<SummonScope>()?.controller;
+    if (widget.expanded) _shell?.registerKeyboardMount();
 
     // Seed the landing page from the persisted pad. ref.read in initState is
     // not reactive and the store loads async, so this usually reads the
@@ -229,6 +240,7 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
     super.didUpdateWidget(oldWidget);
     if (widget.expanded != oldWidget.expanded) {
       if (widget.expanded) {
+        _shell?.registerKeyboardMount(); // D-15-15
         // Only the Type pad raises the IME; the other three want the height.
         // A restore owed from a collapsed load names the landing pad here,
         // so the IME is never raised only to be lowered a frame later.
@@ -246,6 +258,7 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
         // no chip on screen to un-lock it (260812-tsw). setState from inside
         // didUpdateWidget is legal: the rebuild is already happening.
         _controller.dismissed();
+        _shell?.releaseKeyboardMount(); // D-15-15
       }
     }
   }
@@ -253,6 +266,7 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (widget.expanded) _shell?.releaseKeyboardMount(); // D-15-15
     _padSub?.close();
     // The owner cancels its subscription and runs the LIVE-only flush — see
     // KeyboardInputController.dispose. Flutter unmounts children before
@@ -290,87 +304,6 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
       pad.index,
       duration: const Duration(milliseconds: 200),
       curve: Curves.ease,
-    );
-  }
-
-  static const _chipMods = [
-    (Mod.ctrl, 'Ctrl'),
-    (Mod.alt, 'Alt'),
-    (Mod.shift, 'Shift'),
-    (Mod.win, 'Win'),
-  ];
-
-  /// The persistent modifier chip row — visible on every pad, the same shape
-  /// as the full-screen surface's (equal Expanded widths, sm gaps, md
-  /// horizontal / sm vertical padding).
-  Widget _chipRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          for (final (mod, label) in _chipMods) ...[
-            if (mod != Mod.ctrl) const SizedBox(width: 8),
-            Expanded(
-              child: ModifierChip(
-                label: label,
-                state: _controller.stateOf(mod),
-                enabled: widget.enabled,
-                onTap: () => _controller.chipTap(mod),
-                onLongPress: () => _controller.chipLongPress(mod),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// The swipeable deck: the SAME four pads the full-screen keyboard mounts.
-  ///
-  /// No keep-alive of any kind, ever: leaving a pad MUST dispose its caps,
-  /// because that dispose IS the CR-01 release for a key held across a swipe.
-  Widget _deck() {
-    return PageView(
-      controller: _pageController,
-      allowImplicitScrolling: false,
-      onPageChanged: _onPageChanged,
-      children: [
-        TypePad(
-          // No room for the centered hint in a docked strip — and the system
-          // IME sitting right below it makes the point anyway.
-          showHint: false,
-          enabled: widget.enabled,
-          onKeyDown: _controller.keyDown,
-          onKeyUp: _controller.keyUp,
-          onKeyTapWithMods: _controller.keyTapWithMods,
-          hasArmedMods: _controller.hasArmedMods,
-          onPressHaptic: hapticTick,
-        ),
-        ArrowsPad(
-          enabled: widget.enabled,
-          onKeyDown: _controller.keyDown,
-          onKeyUp: _controller.keyUp,
-          onKeyTapWithMods: _controller.keyTapWithMods,
-          hasArmedMods: _controller.hasArmedMods,
-          onPressHaptic: hapticTick,
-        ),
-        NumpadPad(
-          enabled: widget.enabled,
-          onKeyDown: _controller.keyDown,
-          onKeyUp: _controller.keyUp,
-          onKeyTapWithMods: _controller.keyTapWithMods,
-          hasArmedMods: _controller.hasArmedMods,
-          onPressHaptic: hapticTick,
-        ),
-        FnPad(
-          enabled: widget.enabled,
-          onKeyDown: _controller.keyDown,
-          onKeyUp: _controller.keyUp,
-          onKeyTapWithMods: _controller.keyTapWithMods,
-          hasArmedMods: _controller.hasArmedMods,
-          onPressHaptic: hapticTick,
-        ),
-      ],
     );
   }
 
@@ -436,22 +369,22 @@ class _KeyboardPanelState extends ConsumerState<KeyboardPanel>
                       top: BorderSide(color: kHairline),
                     ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // The pads carry their own 16px padding, so the panel
-                      // adds none — the vertical vocabulary matches the
-                      // full-screen surface exactly.
-                      SizedBox(
-                        height: panelPadHeight(_pad, columnHeight),
-                        child: _deck(),
-                      ),
-                      _chipRow(),
-                      KeyboardTabBar(
-                        current: _pad,
-                        onSelect: _onTabSelected,
-                      ),
-                    ],
+                  // The shared deck (Phase 15, D-15-09) in its fixed-height
+                  // shape: an exact `panelPadHeight` box over the chip row and
+                  // tab bar, in a `MainAxisSize.min` column. The pads carry
+                  // their own 16px padding, so the panel adds none — the
+                  // vertical vocabulary matches the full-screen surface
+                  // exactly. No hint: an 80px strip under a live trackpad has
+                  // no room for it, and the IME right below makes the point.
+                  child: KeyboardDeck(
+                    controller: _controller,
+                    pageController: _pageController,
+                    onPageChanged: _onPageChanged,
+                    current: _pad,
+                    onSelect: _onTabSelected,
+                    enabled: widget.enabled,
+                    showHint: false,
+                    padHeight: panelPadHeight(_pad, columnHeight),
                   ),
                 )
               : const SizedBox(width: double.infinity, height: 0),

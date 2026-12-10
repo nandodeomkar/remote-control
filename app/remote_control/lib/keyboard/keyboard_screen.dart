@@ -49,15 +49,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../net/connection_providers.dart';
 import '../net/connection_service.dart';
 import '../settings/haptics.dart';
+import '../shell/summon_scope.dart';
 import '../theme/tokens.dart';
 import '../widgets/connection_header.dart';
 import 'diff_ops.dart';
 import 'hidden_text_input.dart';
 import 'key_pads.dart';
 import 'key_rows.dart';
+import 'keyboard_deck.dart';
 import 'keyboard_input_controller.dart';
-import 'modifier_chip.dart';
-import 'modifier_fsm.dart';
 
 /// App-bar title (house rule: no inline literals).
 const String kKeyboardTitle = 'Keyboard';
@@ -101,12 +101,24 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen> {
   bool _padRestoreDone = false;
   ProviderSubscription<KeyboardPad>? _padSub;
 
+  /// The summon shell's controller, or null when this keyboard is mounted
+  /// without one (its own widget suites pump a bare app). Cached at
+  /// `initState` because an inherited lookup is illegal in `dispose`.
+  SummonShellController? _shell;
+
   bool get _isDisconnected =>
       _service.chipStatus == ChipStatus.disconnected;
 
   @override
   void initState() {
     super.initState();
+    // D-15-15: one live keyboard at a time. Registering FIRST matters for
+    // D-15-16: if the raised keyboard is up it lowers at the end of this
+    // frame, and that must happen before the focus request queued below, so
+    // this screen's field ends up holding the IME. Non-subscribing, nullable
+    // lookup — the screen's own suites mount it with no shell above.
+    _shell = context.getInheritedWidgetOfExactType<SummonScope>()?.controller
+      ?..registerKeyboardMount();
     _service = ref.read(connectionServiceProvider);
     _imeProducer = ImeDiffProducer(emit: _service.sendReliable);
 
@@ -163,6 +175,7 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen> {
 
   @override
   void dispose() {
+    _shell?.releaseKeyboardMount();
     _padSub?.close();
     // The owner cancels its subscription and runs the LIVE-only flush at
     // exactly the position the inline flush block occupied — see
@@ -201,46 +214,11 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen> {
     );
   }
 
-  static const _chipMods = [
-    (Mod.ctrl, 'Ctrl'),
-    (Mod.alt, 'Alt'),
-    (Mod.shift, 'Shift'),
-    (Mod.win, 'Win'),
-  ];
-
-  /// The persistent modifier chip row (UI-SPEC: visible on EVERY pad — equal
-  /// Expanded widths, sm gaps, md horizontal / sm vertical padding).
-  Widget _chipRow(bool authed) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          for (final (mod, label) in _chipMods) ...[
-            if (mod != Mod.ctrl) const SizedBox(width: 8),
-            Expanded(
-              child: ModifierChip(
-                label: label,
-                state: _controller.stateOf(mod),
-                enabled: authed,
-                onTap: () => _controller.chipTap(mod),
-                onLongPress: () => _controller.chipLongPress(mod),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // Transition-only snapshot: rebuilds on lifecycle changes only.
     final status = ref.watch(connectionStatusProvider);
     final authed = status.chip == ChipStatus.connected;
-
-    // Every pad takes the same six-field cap-callback contract, closing over
-    // the one shared owner.
-    final hasArmedMods = _controller.hasArmedMods;
 
     return Scaffold(
       // The raised system IME pushes the whole column up, so the chip row
@@ -272,64 +250,28 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen> {
               visible: status.chip == ChipStatus.reconnecting,
               onRetry: _service.retryNow,
             ),
+            // The shared deck (Phase 15, D-15-09): the four pads, the chip
+            // row and the tab bar, built once for all three keyboard mounts.
+            // This screen's shape is the deck's `padHeight: null` branch —
+            // the pad viewport is `Expanded` — and its hint canvas is on.
             Expanded(
-              child: PageView(
-                controller: _pageController,
-                // Leaving a pad disposes its caps — CR-01's release
-                // mechanism. Implicit scrolling would pre-build neighbors
-                // and retain the outgoing page's State; never enable it.
-                allowImplicitScrolling: false,
+              child: KeyboardDeck(
+                controller: _controller,
+                pageController: _pageController,
                 onPageChanged: _onPageChanged,
-                children: [
-                  TypePad(
-                    enabled: authed,
-                    onKeyDown: _controller.keyDown,
-                    onKeyUp: _controller.keyUp,
-                    onKeyTapWithMods: _controller.keyTapWithMods,
-                    hasArmedMods: hasArmedMods,
-                    onPressHaptic: hapticTick,
-                  ),
-                  ArrowsPad(
-                    enabled: authed,
-                    onKeyDown: _controller.keyDown,
-                    onKeyUp: _controller.keyUp,
-                    onKeyTapWithMods: _controller.keyTapWithMods,
-                    hasArmedMods: hasArmedMods,
-                    onPressHaptic: hapticTick,
-                  ),
-                  NumpadPad(
-                    enabled: authed,
-                    onKeyDown: _controller.keyDown,
-                    onKeyUp: _controller.keyUp,
-                    onKeyTapWithMods: _controller.keyTapWithMods,
-                    hasArmedMods: hasArmedMods,
-                    onPressHaptic: hapticTick,
-                  ),
-                  FnPad(
-                    enabled: authed,
-                    onKeyDown: _controller.keyDown,
-                    onKeyUp: _controller.keyUp,
-                    onKeyTapWithMods: _controller.keyTapWithMods,
-                    hasArmedMods: hasArmedMods,
-                    onPressHaptic: hapticTick,
-                  ),
-                ],
+                current: KeyboardPad.values[_currentPage],
+                onSelect: _onTabSelected,
+                enabled: authed,
+                // ALWAYS mounted, OUTSIDE the PageView: a 1x1 invisible
+                // sliver so page switches never detach the IME connection
+                // (Pitfall 6). Handed to the deck only so it keeps its
+                // shipped slot between the pads and the chip row.
+                imeSlot: HiddenTextInput(
+                  producer: _imeProducer,
+                  focusNode: _imeFocusNode,
+                  resetSignal: _controller.imeResetTick,
+                ),
               ),
-            ),
-            // ALWAYS mounted, OUTSIDE the PageView: a 1x1 invisible sliver so
-            // page switches never detach the IME connection (Pitfall 6).
-            HiddenTextInput(
-              producer: _imeProducer,
-              focusNode: _imeFocusNode,
-              resetSignal: _controller.imeResetTick,
-            ),
-            // Persistent modifier chips — on every pad, gated on auth.
-            _chipRow(authed),
-            // Bottom pad selector — always interactive (navigation, not
-            // sends; the caps and chips carry the gating).
-            KeyboardTabBar(
-              current: KeyboardPad.values[_currentPage],
-              onSelect: _onTabSelected,
             ),
           ],
         ),
