@@ -6,13 +6,11 @@ Turn your Android phone into a wireless mouse, keyboard, and control center for 
 
 You need two devices: the **Windows PC** you want to control and the **Android phone** that will control it. Both must be on the **same WiFi network**. The whole setup takes about five minutes.
 
-1. **Accept the invite.** This project is private, so first accept the GitHub invitation that was emailed to you (check the email address tied to your GitHub account). Until you accept, the download page will show a "404 not found" error.
+1. **Get the files.** Open the [latest release](https://github.com/nandodeomkar/remote-control-releases/releases/latest) and you will see these files (the part after `-v` is the version number, so it changes with each update):
+   - `RemoteControl-Setup-v….exe` — for the **PC**
+   - `RemoteControl-v….apk` — for the **phone**
 
-2. **Get the files.** Open the [Releases page](../../releases/latest) and you will see two files (the numbers at the end are the version, so they change with each update):
-   - `RemoteControl-Setup-v1.3.2.exe` — for the **PC**
-   - `RemoteControl-v1.3.2.apk` — for the **phone**
-
-   Download the `.exe` on the PC. For the `.apk`, open the Releases page in your **phone's browser** and download it directly on the phone — that skips the hassle of transferring the file between devices.
+   Download the `.exe` on the PC. For the `.apk`, open the same page in your **phone's browser** and download it directly on the phone — that skips the hassle of transferring the file between devices.
 
 ### On your PC
 
@@ -26,7 +24,7 @@ From now on you can start it any time from the **Start menu** (type "Remote Cont
 
 ### On your phone
 
-1. Open the [Releases page](../../releases/latest) in your phone's browser and download `RemoteControl-v1.3.2.apk`.
+1. Open the [latest release](https://github.com/nandodeomkar/remote-control-releases/releases/latest) in your phone's browser and download the `RemoteControl-v….apk` file.
 2. Tap the downloaded file. Your phone warns about installing apps from outside the Play Store — when asked, allow it for your browser (**"Install unknown apps"** / **"Allow from this source"**).
 3. Install, then open **Remote Control**.
 
@@ -37,6 +35,10 @@ From now on you can start it any time from the **Start menu** (type "Remote Cont
 3. On the phone, pick your PC from the list and tap **Scan QR**, then point the camera at the code. Done — you're paired.
 
 If the camera scan doesn't work, the pair window also shows a 6-digit PIN you can type into the phone instead. After the first pairing, the phone reconnects by itself.
+
+### Updating
+
+You only install by hand once. After that, the phone app checks for new versions itself: open **Settings → Updates** to see what you have, what's newest, and to update. It lists your PC too, so you can update both from the phone without coming back to this page.
 
 ### Browser tab list (optional)
 
