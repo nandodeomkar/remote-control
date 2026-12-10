@@ -5,20 +5,16 @@
 /// A [kSurface] slab with a square 1px [kHairline] top rule, holding the 48dp
 /// handle band above the content box [summonSurfaceContentHeight] yields.
 ///
-/// # Phase 14 fills the trackpad branch
+/// # Phases 14 and 15 fill the two branches
 ///
-/// The expanded region is no longer empty for [SummonSurfaceKind.trackpad]: it
-/// holds [SummonTrackpad] — the pad plus its 56dp L/M/R bar. **The paragraph
-/// below stays true for the keyboard kind only**, where Phase 15 fills the
-/// same slot. The slab itself does not fork: one widget, one height from the
-/// one shared derivation, a branch on [SummonSurface.kind] and nothing else.
-///
-/// Phase 13's emptiness rationale, still binding for the keyboard kind: **its
-/// emptiness was the deliverable** (D-13-08) — no placeholder label, no hint,
-/// no illustration, no debug height readout. An empty-state sentence would be
-/// the only string in the phase that ships in order to be deleted, and it is
-/// precisely the kind of throwaway artefact that can confuse a failure during
-/// the geometry UAT that phase existed to run.
+/// The expanded region holds [SummonTrackpad] for [SummonSurfaceKind.trackpad]
+/// — the pad plus its 56dp L/M/R bar — and, since Phase 15, [SummonKeyboard]
+/// for [SummonSurfaceKind.keyboard] — the shared four-pad deck, its chip row
+/// and its tab bar. The slab itself does not fork: one widget, one height from
+/// the one shared derivation, a branch on [SummonSurface.kind] and nothing
+/// else. Both contents unmount with the slab at the lower's animation end; the
+/// keyboard survives that only because its STATE lives above this widget, in
+/// the shell-scope `SummonKeyboardHost` (`summon_keyboard.dart`).
 ///
 /// # This widget owns the drag-lock notifier
 ///
@@ -38,16 +34,35 @@
 /// failure).
 ///
 /// # `MediaQuery.removePadding(removeBottom: true)` is mandatory and
-/// # load-bearing, even though nothing inside consumes padding yet
+/// # load-bearing — research failure mode F5
 ///
-/// `KeyboardTabBar` carries its own `SafeArea` (`key_pads.dart:349-353`). In
-/// the docked panel that inner `SafeArea` contributes exactly 0, because an
-/// ancestor had already stripped the bottom padding. **Nothing has stripped it
-/// here** — the surface is a `Positioned` sibling of the shell's injection, not
-/// a descendant of any screen's `SafeArea` — so the moment Phase 15 mounts the
-/// tab bar this surface would silently grow by the 24-48dp of the gesture-nav
-/// inset. That is research failure mode F5: invisible in Phase 13, wrong in
-/// Phase 15, and impossible to attribute by then.
+/// `KeyboardTabBar` carries its own `SafeArea(top: false)`
+/// (`key_pads.dart`, inside `KeyboardTabBar.build`). In the docked panel that
+/// inner `SafeArea` contributes exactly 0, because an ancestor had already
+/// stripped the bottom padding. **Nothing has stripped it here** — the surface
+/// is a `Positioned` sibling of the shell's injection, not a descendant of any
+/// screen's `SafeArea` — and Phase 15 is the phase that mounts the tab bar.
+///
+/// The symptom, stated precisely (Phase 13 wrote it down wrong, and a
+/// plausible wrong symptom sends the next reader to the wrong widget): the
+/// surface itself CANNOT grow. Its height is a fixed `SizedBox` computed
+/// OUTSIDE this widget, by the shell, before this widget is even constructed,
+/// and the shell's `Positioned` carries no height. What happens instead is
+/// that the tab bar pads itself taller than its 56dp by the gesture-nav inset
+/// (24-48dp), and the `Expanded` pad viewport in the same fixed-height column
+/// SHRINKS by exactly that much. Invariant I1 (`surfaceRect.bottom ==
+/// barRect.top`) stays green throughout and does not catch it. It bites with
+/// the IME DOWN only — with the IME up the engine has already collapsed
+/// `padding.bottom` to 0 — which is the normal state on three of the four
+/// pads. Pinned by a driven device-A test (`summon_keyboard_test.dart`) and a
+/// source guard whose failure message names F5
+/// (`test/hidden_ime_mount_guard_test.dart`).
+///
+/// The derived/chosen split, in `summon_geometry.dart`'s register: the slab
+/// height is DERIVED (`summonSurfaceHeight`), the 1dp rule and 48dp band are
+/// CHOSEN chrome, and the pad viewport is neither — it is whatever `Expanded`
+/// leaves after the chip row and tab bar, and nothing inside this widget may
+/// read `MediaQuery` to compute it.
 ///
 /// # Square top edge — no radius, no shadow, no rounded clip
 ///
@@ -70,6 +85,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../keyboard/summon_keyboard.dart';
 import '../theme/tokens.dart';
 import '../trackpad/summon_trackpad.dart';
 import 'summon_geometry.dart';
@@ -84,10 +100,9 @@ const Key kSummonSurfaceKey = Key('summon-surface');
 class SummonSurface extends StatefulWidget {
   /// Which surface this is.
   ///
-  /// The difference is the height the shell hands over AND, since Phase 14,
-  /// the content: [SummonSurfaceKind.trackpad] fills the expanded region with
-  /// [SummonTrackpad], every other kind keeps Phase 13's empty region until
-  /// Phase 15 fills it.
+  /// The difference is the height the shell hands over AND the content:
+  /// [SummonTrackpad] for the trackpad (Phase 14), [SummonKeyboard] for the
+  /// keyboard (Phase 15).
   final SummonSurfaceKind kind;
 
   /// The slab's height, from the shell's [summonSurfaceHeight] — the one shared
@@ -167,7 +182,7 @@ class _SummonSurfaceState extends State<SummonSurface> {
                 Expanded(
                   child: widget.kind == SummonSurfaceKind.trackpad
                       ? SummonTrackpad(dragLock: _dragLock)
-                      : const SizedBox.shrink(),
+                      : const SummonKeyboard(),
                 ),
               ],
             ),

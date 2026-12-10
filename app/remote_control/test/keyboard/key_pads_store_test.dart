@@ -191,4 +191,30 @@ void main() {
       expect(prefs.map.containsKey(kPanelPadPrefsKey), isFalse);
     });
   });
+
+  // Phase 15 (D-15-02): the raised keyboard remembers its OWN pad. Three
+  // surfaces, three keys — a pad left on the full screen or the docked panel
+  // must never leak into where the summoned keyboard lands.
+  group('the raised keyboard store (kSummonPadPrefsKey)', () {
+    test('kSummonPadPrefsKey is "keyboard.summonPad", distinct from both '
+        'other surfaces', () {
+      expect(kSummonPadPrefsKey, 'keyboard.summonPad');
+      expect(kSummonPadPrefsKey, isNot(kKeyboardPadPrefsKey));
+      expect(kSummonPadPrefsKey, isNot(kPanelPadPrefsKey));
+    });
+
+    test('the screen and panel keys seeded to fn leave the summon store on '
+        'type', () async {
+      final prefs = _FakePrefsKv()
+        ..map[kKeyboardPadPrefsKey] = 'fn'
+        ..map[kPanelPadPrefsKey] = 'fn';
+      final summon = KeyboardPadStore(prefs: prefs, key: kSummonPadPrefsKey);
+      expect(await summon.load(), KeyboardPad.type);
+
+      await summon.save(KeyboardPad.numpad);
+      expect(prefs.map[kSummonPadPrefsKey], 'numpad');
+      expect(prefs.map[kKeyboardPadPrefsKey], 'fn');
+      expect(prefs.map[kPanelPadPrefsKey], 'fn');
+    });
+  });
 }

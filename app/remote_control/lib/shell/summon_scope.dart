@@ -32,6 +32,7 @@
 /// which callers subscribe to explicitly where they want it.
 library;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// Which surface the summon shell can raise. There is exactly one raised
@@ -95,13 +96,31 @@ class SummonShellController {
   /// boundaries; a depth counter does not.
   final ValueNotifier<bool> barVisible = ValueNotifier<bool>(true);
 
-  /// The hidden IME field's focus node. **Always null in Phase 13** — the shell
-  /// mounts an empty slot and Phase 15 sets this when it drops
-  /// `HiddenTextInput` in. BAR-03's keyboard-icon gate (plan 13-09) needs it to
-  /// tell "a real text field is focused" from "our own hidden field is
-  /// focused"; without the second clause Phase 15's keyboard would disable its
-  /// own dismiss affordance (D-13-17, RESEARCH correction X1).
+  /// The raised keyboard's hidden IME field's focus node. Assigned by the
+  /// shell-scope `SummonKeyboardHost` when it mounts (Phase 15) and nulled
+  /// (identity-guarded) when it disposes. BAR-03's keyboard-icon gate (plan
+  /// 13-09) needs it to tell "a real text field is focused" from "our own
+  /// hidden field is focused"; without that escape the raised keyboard would
+  /// disable its own dismiss affordance the instant it raised (D-13-17,
+  /// RESEARCH correction X1).
   FocusNode? hiddenImeNode;
+
+  /// True while any ROUTE-scope keyboard is mounted — the full Keyboard screen,
+  /// or the trackpad-docked panel while expanded (D-15-15).
+  ///
+  /// One live `KeyboardInputController` at a time is a CORRECTNESS
+  /// requirement, not tidiness (D-13-04): two FSMs compete for the IME, two
+  /// held-key sets diverge, and a modifier locked on the covered screen has no
+  /// reachable chip under a 432dp surface. So the bar's keyboard icon blocks
+  /// RAISING while this is true, and a route keyboard arriving while the raised
+  /// keyboard is up lowers it through the normal dismiss path (D-15-16), so
+  /// "this is true ⇔ no raised keyboard" holds in both directions.
+  ///
+  /// Backed by [_keyboardMountDepth], not a bool, for [barVisible]'s reason: a
+  /// pushed keyboard route mounts before the outgoing one unmounts, and a bool
+  /// flickers at both boundaries. The raised keyboard itself does NOT count —
+  /// it is the thing this protects, not one of the mounts it protects against.
+  final ValueNotifier<bool> routeKeyboardMounted = ValueNotifier<bool>(false);
 
   /// **The single dismiss seam** (D-13-10).
   ///
@@ -121,11 +140,18 @@ class SummonShellController {
   /// reporting it zero times.
   ///
   /// One seam, not two seams, precisely so a later phase cannot wire its
-  /// dismiss handling to only one of them. Its two future consumers are
-  /// Phase 14's `TrackpadCoreState.dismissed()` (release held mouse buttons)
-  /// and Phase 15's `KeyboardInputController.dismissed()` (release held
-  /// modifiers — a Shift left locked on the PC with no chip to release it is
-  /// the defect this seam exists to prevent).
+  /// dismiss handling to only one of them. Its two consumers are Phase 14's
+  /// `TrackpadCoreState.dismissed()` (release held mouse buttons, registered by
+  /// `SummonTrackpad`) and Phase 15's `KeyboardInputController.dismissed()`
+  /// (release held AND locked modifiers, registered by `SummonKeyboard` — a
+  /// Shift left locked on the PC with no chip to release it is the defect this
+  /// seam exists to prevent).
+  ///
+  /// ONE writer slot, not a listener list: both registrants are TRANSIENT
+  /// (mounted with the surface), register in `didChangeDependencies` and
+  /// de-register only behind `identical()`. A registrant that never unmounts
+  /// would be overwritten by the first raise of the other kind and nulled by
+  /// its dismiss (15-RESEARCH K-P3).
   void Function(SummonSurfaceKind outgoing)? onSurfaceDismissed;
 
   int _nextGuardId = 0;
@@ -134,6 +160,8 @@ class SummonShellController {
   final List<int> _guardStack = <int>[];
 
   int _suppressDepth = 0;
+
+  int _keyboardMountDepth = 0;
 
   /// True once [dispose] has run. Both suppression mutators check it, because
   /// a suppressor releases its count from a **post-frame callback** (its own
@@ -215,11 +243,52 @@ class SummonShellController {
     barVisible.value = _suppressDepth == 0;
   }
 
+  /// A route-scope keyboard mounted (the full Keyboard screen) or expanded
+  /// (the docked panel) — D-15-15.
+  ///
+  /// Safe to call from ANY lifecycle edge, including `initState`,
+  /// `didUpdateWidget` and `dispose`: the mutation is deferred to the end of
+  /// the frame when the framework is mid-build, for `SummonBarSuppressor`'s
+  /// reason — those edges land inside the build phase, and notifying a
+  /// listener in a sibling subtree there asserts (15-RESEARCH OQ-3).
+  ///
+  /// **D-15-16 — a documented, narrow carve-out from the anti-feature list's
+  /// "no auto-dismiss on screen change".** If the raised keyboard is up when a
+  /// route keyboard arrives, it is LOWERED here, through the ordinary `lower()`
+  /// and therefore through the single dismiss seam, so every held and locked
+  /// modifier is released on the PC (SAFE-01). The trigger is "a full keyboard
+  /// took over", never "the screen changed"; do not generalise it.
+  void registerKeyboardMount() => _atEndOfFrame(() {
+        if (_disposed) return;
+        _keyboardMountDepth++;
+        routeKeyboardMounted.value = true;
+        if (raised.value?.surface == SummonSurfaceKind.keyboard) lower();
+      });
+
+  /// Releases one [registerKeyboardMount]. Deferred the same way.
+  void releaseKeyboardMount() => _atEndOfFrame(() {
+        if (_disposed) return;
+        if (_keyboardMountDepth > 0) _keyboardMountDepth--;
+        routeKeyboardMounted.value = _keyboardMountDepth > 0;
+      });
+
+  /// Runs [mutate] as soon as it is legal to notify listeners outside the
+  /// caller's subtree — immediately when the framework is not mid-frame.
+  static void _atEndOfFrame(VoidCallback mutate) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => mutate());
+    } else {
+      mutate();
+    }
+  }
+
   /// Disposes the notifiers. Called by [SummonShell]'s state.
   void dispose() {
     _disposed = true;
     raised.dispose();
     barVisible.dispose();
+    routeKeyboardMounted.dispose();
   }
 }
 

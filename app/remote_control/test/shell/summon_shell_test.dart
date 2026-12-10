@@ -90,6 +90,8 @@ import 'package:remote_protocol/remote_protocol.dart';
 
 import 'package:remote_control/browser/browser_screen.dart';
 import 'package:remote_control/hub/hub_screen.dart';
+import 'package:remote_control/keyboard/key_pads.dart';
+import 'package:remote_control/keyboard/summon_keyboard.dart';
 import 'package:remote_control/net/connection_providers.dart';
 import 'package:remote_control/net/connection_service.dart';
 import 'package:remote_control/shell/summon_back_guard.dart';
@@ -548,9 +550,9 @@ void main() {
   }
 
   testWidgets(
-      'D-13-08: the raised KEYBOARD surface is still EMPTY — its only '
-      'descendants are the 48dp handle band and an empty expanded region',
-      (t) async {
+      'SURF-02 / D-15-01: the raised KEYBOARD surface is POPULATED — the '
+      'content box holds the shared deck (Phase 15 retired D-13-08\'s empty '
+      'slot) and still no placeholder or hint copy', (t) async {
     driveView(t, size: kRefSize, top: kRefTop, bottom: kRefBottom);
     final nav = GlobalKey<NavigatorState>();
     await pumpShell(t, nav: nav);
@@ -558,19 +560,17 @@ void main() {
 
     final surface = find.byKey(kSummonSurfaceKey);
     expect(
-      find.descendant(of: surface, matching: find.byType(Text)),
-      findsNothing,
-      reason: 'no empty-state heading, body, hint or debug height readout. The '
-          'emptiness is no longer the deliverable it was in Phase 13 — it is '
-          'now PHASE 15\'S SLOT — but the ban survives the handover: a '
-          'placeholder shipped in the meantime is a string that exists in '
-          'order to be deleted, and this half is what catches it',
+      find.descendant(of: surface, matching: find.byKey(kSummonKeyboardKey)),
+      findsOneWidget,
+      reason: 'Phase 15 fills the slot Phase 13 shipped empty with the SAME '
+          'KeyboardDeck the two shipped keyboards mount — never a fourth tree',
     );
     expect(
-      _contentRegionOf(surface),
-      findsOneWidget,
-      reason: 'one expanded region, still holding nothing. The trackpad half '
-          'below asserts the opposite for its own kind',
+      find.descendant(of: surface, matching: find.text(kKeyboardHint)),
+      findsNothing,
+      reason: 'D-15-01: TypePad(showHint: false). The ban on a placeholder '
+          'survives the handover — the hint canvas is onboarding copy the '
+          'owner would read dozens of times a session',
     );
 
     expectHandleBandGeometry(t, kind: SummonSurfaceKind.keyboard);

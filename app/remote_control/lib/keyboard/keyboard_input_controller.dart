@@ -120,7 +120,9 @@ class KeyboardInputController {
   }
 
   /// The surface was DISMISSED while this owner lives on — the docked panel
-  /// collapsed (260812-tsw).
+  /// collapsed (260812-tsw), or the raised keyboard left the screen (Phase 15,
+  /// SAFE-01: lower or swap, any of the three dismiss routes, called from the
+  /// summon shell's single dismiss seam at the gesture).
   ///
   /// Collapsing swaps the chrome for a zero-height box, so the caps unmount
   /// and each held one frees itself through `KeyCap.dispose`. But the panel's
@@ -138,8 +140,16 @@ class KeyboardInputController {
   /// Shares [_flushHolds] with [dispose] rather than repeating it, so a
   /// dismiss followed by a teardown emits each owed up exactly ONCE.
   ///
-  /// Deliberately does NOT fire [imeResetTick]: that wipe is the CR-01 answer
-  /// to a dead socket, not something hiding the keys earns.
+  /// Does NOT fire [imeResetTick] itself, and that line was written when
+  /// "dismiss" meant only the docked panel collapsing — whose State, and so
+  /// whose IME buffer, dies with its screen anyway. Phase 15 changed the
+  /// context: the raised keyboard's owner lives at SHELL scope for the whole
+  /// app session, so its buffer would otherwise hold everything typed (a
+  /// pairing PIN included) long after the surface is gone. The raised mount
+  /// therefore bumps [imeResetTick] ITSELF, beside this call, at the same seam
+  /// (`SummonKeyboardResources.surfaceDismissed`, 15-UI-SPEC E7). Keeping the
+  /// bump out of this method is what leaves the docked panel's shipped
+  /// behaviour byte-identical (Phase 15 SC5).
   void dismissed() {
     _flushHolds();
     onChanged();

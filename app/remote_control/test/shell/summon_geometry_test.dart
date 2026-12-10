@@ -537,6 +537,7 @@ void main() {
         // surfaces (D-13-06).
         await raiseAndLand(t, SummonSurfaceKind.keyboard);
         expectSurfaceInvariants(t, d, SummonSurfaceKind.keyboard);
+        drainChipRowOverflow(t);
       });
     }
 
@@ -599,6 +600,7 @@ void main() {
             'small available yields a short surface, never a failure" true on '
             'a real viewport rather than only in the arithmetic',
       );
+      drainChipRowOverflow(t);
     });
 
     // ── The three geometry discriminators ────────────────────────────────
@@ -660,6 +662,7 @@ void main() {
             'the user sees a bar and a surface that are simply not there',
       );
       expectSurfaceInvariants(t, d, SummonSurfaceKind.keyboard);
+      drainChipRowOverflow(t);
     });
 
     testWidgets(
@@ -840,6 +843,7 @@ void main() {
             'would still be showing the line above',
       );
       expectSurfaceInvariants(t, falling, SummonSurfaceKind.keyboard);
+      drainChipRowOverflow(t);
     });
 
     // ── F5: the padding-strip probe ──────────────────────────────────────
