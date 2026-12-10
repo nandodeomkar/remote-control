@@ -240,7 +240,20 @@ Plans:
   5. The docked keyboard-over-live-trackpad panel and the full Keyboard screen still behave exactly as before — the shared deck extraction is behaviour-neutral
 
 **Research**: recommended — run `--research-phase`. The inset arithmetic must be re-derived for a third context with two opposite failure modes, and pad restore across dismiss/re-summon is uncovered by any existing test
-**Plans**: TBD
+**Plans**: 3/3 plans executed — awaiting the D-15-18 hardware checkpoint
+
+Plans:
+**Wave 1**
+
+- [x] 15-01-PLAN.md — extract the shared `KeyboardDeck` from the screen and panel, behaviour-neutral (SC5), plus the CR-2 cap labels
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 15-02-PLAN.md — the raised keyboard: persistent host at shell scope, transient deck in the surface, first-frame pad restore, E7 purge (SURF-02, SURF-03, SURF-04)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 15-03-PLAN.md — SAFE-01 at every dismiss route, one keyboard at a time, BAR-03 relaxation, main suite and source guards; ends in the D-15-18 hardware checkpoint (SAFE-01)
 **UI hint**: yes
 
 **Notes the plan must carry:**
