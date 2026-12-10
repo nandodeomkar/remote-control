@@ -352,6 +352,54 @@ final panelPadProvider = NotifierProvider<PanelPadNotifier, KeyboardPad>(
   PanelPadNotifier.new,
 );
 
+/// The shared_preferences key holding the RAISED keyboard's last-open pad
+/// (Phase 15, D-15-11). A THIRD mount-point key, never shared with
+/// [kKeyboardPadPrefsKey] or [kPanelPadPrefsKey] — sharing would let the
+/// surfaces yank each other's landing pad, the documented reason the two
+/// shipped surfaces already persist separately. Seeded fresh at
+/// [KeyboardPad.type] with NO migration: the retired `keyboard.rowGroup`
+/// preference belongs to the docked panel only, and inheriting it could land a
+/// brand-new surface on Fn or Numpad on its very first open.
+const String kSummonPadPrefsKey = 'keyboard.summonPad';
+
+/// The raised keyboard's store: the SAME model on its own mount-point key,
+/// with the retired-key migration left OFF (D-15-11).
+final summonPadStoreProvider = Provider<KeyboardPadStore>(
+  (ref) => KeyboardPadStore(key: kSummonPadPrefsKey),
+);
+
+/// Riverpod 3 unified [Notifier] over the raised keyboard's last-open pad —
+/// [KeyboardPadNotifier]'s twin over [summonPadStoreProvider].
+///
+/// Unlike its two twins, nothing renders from this provider directly: the
+/// shell-scope keyboard host instantiates it at APP START and mirrors it into
+/// a synchronous in-memory value (D-15-07), so the async read is already in
+/// flight long before the first summon and the summon path itself performs
+/// zero prefs reads. See `summon_keyboard.dart`.
+class SummonPadNotifier extends Notifier<KeyboardPad> {
+  @override
+  KeyboardPad build() {
+    unawaited(_load(ref.watch(summonPadStoreProvider)));
+    return KeyboardPad.type;
+  }
+
+  Future<void> _load(KeyboardPadStore store) async {
+    state = await store.load();
+  }
+
+  /// Selects [pad], applying live and persisting immediately
+  /// (fire-and-forget — a failed prefs write costs persistence only).
+  void set(KeyboardPad pad) {
+    state = pad;
+    unawaited(ref.read(summonPadStoreProvider).save(pad));
+  }
+}
+
+/// The persisted last-open pad of the raised keyboard (Phase 15).
+final summonPadProvider = NotifierProvider<SummonPadNotifier, KeyboardPad>(
+  SummonPadNotifier.new,
+);
+
 // ── Widgets ────────────────────────────────────────────────────────────────
 
 /// One key cap: press-down branch capture + pressed accent state
@@ -514,7 +562,18 @@ class KeyCapState extends State<KeyCap> {
             : kText;
 
     final Widget face = widget.def.icon != null
-        ? Icon(widget.def.icon, size: widget.iconSize, color: faceColor)
+        ? Icon(
+            widget.def.icon,
+            size: widget.iconSize,
+            color: faceColor,
+            // 15-UI-SPEC CR-2: the tooltip below used to be the ONLY
+            // accessible name an icon-only cap had. The raised keyboard must
+            // turn tooltips off (no Overlay above the shell's surface layer),
+            // so the name is carried by the glyph itself as well. Layout- and
+            // finder-neutral; on the two route-hosted mounts the tooltip and
+            // this label coexist and agree.
+            semanticLabel: widget.def.tooltip,
+          )
         : Text(
             widget.def.label!,
             style: TextStyle(

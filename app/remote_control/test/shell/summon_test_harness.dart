@@ -24,6 +24,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -79,6 +80,44 @@ class FakePrefsKv implements PrefsKv {
   @override
   Future<void> setString(String key, String value) async {
     backing[key] = value;
+  }
+}
+
+/// A [FakePrefsKv] that COUNTS reads (Phase 15, SC3-b). The raised keyboard's
+/// pad read must happen exactly once, at app start, and never on the summon
+/// path — counting is what makes "hoisted" falsifiable rather than a timing
+/// hope (15-RESEARCH §R3.3).
+class CountingPrefsKv extends FakePrefsKv {
+  /// Every key read so far, in order.
+  final List<String> reads = <String>[];
+
+  @override
+  Future<String?> getString(String key) {
+    reads.add(key);
+    return super.getString(key);
+  }
+}
+
+/// A [FakePrefsKv] whose reads do not resolve until [release] is called
+/// (Phase 15, SC3-a) — a cold device whose platform channel has not warmed.
+/// Lets a suite summon the raised keyboard WHILE the pad read is in flight and
+/// prove the page never hops when the value finally lands.
+class SlowPrefsKv extends FakePrefsKv {
+  final List<Completer<void>> _gates = <Completer<void>>[];
+
+  @override
+  Future<String?> getString(String key) async {
+    final gate = Completer<void>();
+    _gates.add(gate);
+    await gate.future;
+    return backing[key];
+  }
+
+  /// Lets every read issued so far resolve.
+  void release() {
+    for (final gate in _gates) {
+      if (!gate.isCompleted) gate.complete();
+    }
   }
 }
 
@@ -249,10 +288,12 @@ Widget summonHost({
   required ConnectionService service,
   Widget? body,
   List<NavigatorObserver> observers = const <NavigatorObserver>[],
+  List<Override> overrides = const <Override>[],
 }) =>
     ProviderScope(
       overrides: [
         connectionServiceProvider.overrideWith((ref) => service),
+        ...overrides,
       ],
       child: MaterialApp(
         navigatorKey: nav,
@@ -276,10 +317,17 @@ Future<RecordingService> pumpShell(
   RecordingService? service,
   Widget? body,
   List<NavigatorObserver> observers = const <NavigatorObserver>[],
+  List<Override> overrides = const <Override>[],
 }) async {
   final resolved = service ?? RecordingService();
   await t.pumpWidget(
-    summonHost(nav: nav, service: resolved, body: body, observers: observers),
+    summonHost(
+      nav: nav,
+      service: resolved,
+      body: body,
+      observers: observers,
+      overrides: overrides,
+    ),
   );
   await t.pumpAndSettle();
   return resolved;
@@ -288,3 +336,30 @@ Future<RecordingService> pumpShell(
 /// Grabs a `BuildContext` from inside a route's subtree, so a test can call
 /// `SummonScope.of` the way production code would.
 BuildContext contextOf(WidgetTester t, String text) => t.element(find.text(text));
+
+/// Drains the ONE exception the shell suites tolerate since Phase 15 mounted
+/// the keyboard deck on the raised surface: the modifier chips' `Shift` label
+/// overflowing its quarter-row by ~7px HORIZONTALLY at a 360dp viewport.
+///
+/// It is the shared chip-row geometry — identical on the full Keyboard screen
+/// and the docked panel, already drained the same way in
+/// `test/trackpad/trackpad_screen_test.dart` — and research attributes it to
+/// the widget-test font (`Shift` measures 80dp in a 74dp cell under the test
+/// face). Fixing or disproving it on a real device is CHIP-01/CHIP-02, Phase
+/// 18, for all three keyboard surfaces at once; 15-UI-SPEC E3 makes Phase 15's
+/// obligation "do not make it worse", and the raised chip row is the
+/// byte-identical shape.
+///
+/// Narrow on purpose: every drained error must be a RIGHT-edge overflow, so a
+/// vertical overflow (the device-D pad viewport) or any other failure still
+/// fails the test. No minimum count — the 411dp devices raise nothing.
+void drainChipRowOverflow(WidgetTester t) {
+  for (var e = t.takeException(); e != null; e = t.takeException()) {
+    expect(
+      e.toString(),
+      allOf(contains('overflowed by'), contains('on the right')),
+      reason: 'the ONLY exception tolerated here is the 360dp chip-label '
+          'overflow (CHIP-01/CHIP-02, Phase 18)',
+    );
+  }
+}

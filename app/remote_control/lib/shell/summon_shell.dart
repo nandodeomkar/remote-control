@@ -78,6 +78,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../keyboard/summon_keyboard.dart';
 import '../net/connection_providers.dart';
 import '../theme/tokens.dart';
 import '../widgets/uipi_banner.dart';
@@ -293,11 +294,13 @@ class _SummonShellState extends ConsumerState<SummonShell>
   /// the raised trackpad would keep the phone's screen alive on every screen for
   /// the whole session, a drain with no symptom until the phone is hot.
   ///
-  /// Phase 15's raised keyboard will deliberately do the OPPOSITE and stay
-  /// mounted (an attached IME and pad-page state are expensive and visible to
-  /// lose). The asymmetry is intended; the reasoning for both halves lives in
-  /// `summon_trackpad.dart`'s library doc under "Why this content unmounts on
-  /// dismiss". Do not unify the two policies to make this method uniform.
+  /// Phase 15's raised keyboard keeps its STATE mounted (an attached IME, the
+  /// modifier FSM and the landing pad are expensive and visible to lose) — but
+  /// not by teaching this method about kinds. Its CONTENT unmounts here
+  /// exactly like the trackpad's; its state lives above this listener's reach,
+  /// in `SummonKeyboardHost`. Keep this method kind-agnostic: the reasoning for
+  /// both halves lives in `summon_trackpad.dart`'s library doc ("Why this
+  /// content unmounts on dismiss") and `summon_keyboard.dart`'s ("The split").
   ///
   /// Because the unmount lands at animation END, the hold is held for the
   /// ~150ms of the lower. That cost is accepted knowingly: unmounting at the
@@ -399,159 +402,169 @@ class _SummonShellState extends ConsumerState<SummonShell>
 
     return SummonScope(
       controller: _controller,
-      child: Material(
-        color: kBg,
-        child: Stack(
-          children: [
-            // 1. The Navigator, with the bar reserved. `viewInsets` is
-            //    deliberately NOT modified here — see the library doc: the
-            //    Scaffold must keep shrinking by the real IME, and only
-            //    padding/viewPadding carry the bar's reservation.
-            Positioned.fill(
-              child: MediaQuery(
-                data: mq.copyWith(
-                  padding: mq.padding.copyWith(
-                    bottom: mq.padding.bottom + kSummonBarHeight,
-                  ),
-                  viewPadding: viewPadding.copyWith(
-                    bottom: viewPadding.bottom + kSummonBarHeight,
-                  ),
-                ),
-                child: widget.child,
-              ),
-            ),
-            // 2. The rehomed UIPI-banner slot (SAFE-03). Copied from
-            //    bubble_scaffold.dart:175-183, which is the sole production
-            //    mount in lib/ today. Phase 16 moves that mount here when it
-            //    deletes BubbleScaffold — without this slot the deletion
-            //    silently removes the SRV-05 advisory and no test catches it.
-            //    Top-anchored, IgnorePointer inside UipiBanner, never steals a
-            //    body touch.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: UipiBanner.forService(service),
-              ),
-            ),
-            // 3. The hidden-IME slot. Empty in Phase 13; Phase 15 drops
-            //    `HiddenTextInput` in here.
-            //
-            //    THE CONSTRAINT (RESEARCH OQ-2 / PITFALLS P4, and the reason
-            //    the host shape is a one-way door): the hidden field must be a
-            //    SIBLING of the animating chrome, never a descendant of it. A
-            //    field inside a Transform/animated subtree loses its connection
-            //    to the platform text input while that subtree animates or
-            //    rebuilds, and the IME closes mid-gesture.
-            //
-            //    SECURITY (T-13-04): this slot carries no Semantics label and
-            //    the shell logs nothing about focus. `HiddenTextInput`'s
-            //    existing ExcludeSemantics / no-logging contract must NOT be
-            //    weakened when Phase 15 fills the slot — a pairing PIN typed on
-            //    the phone is a credential that must never leave the phone, and
-            //    must never reach the semantics tree either.
-            const Positioned(
-              left: 0,
-              bottom: 0,
-              width: 1,
-              height: 1,
-              child: SizedBox.shrink(),
-            ),
-            // 4. The raised surface. Its bottom edge rests exactly on the bar's
-            //    top edge (invariant I1), and it slides in with a translate and
-            //    nothing else: an opacity wrapper would force an offscreen
-            //    layer per frame and an implicitly-animated position would
-            //    re-lay-out per frame. The chrome is passed as AnimatedBuilder's
-            //    cached `child`, so it is built once per raise rather than once
-            //    per frame.
-            //
-            //    The slot is ALWAYS present and collapses to a zero-height box
-            //    when nothing is up, rather than dropping out of the children
-            //    list: a `Stack` matches its children by position, so a slot
-            //    that appears and disappears shifts the bar's layer onto a
-            //    fresh element and its already-mounted `OverlayEntry` is then
-            //    re-inserted into a second `Overlay`, which asserts. The keys
-            //    below are the belt to that braces.
-            //
-            //    The `Positioned` carries no `height`: the slab sizes itself
-            //    from the swap lerp below, and left+right+bottom already fix
-            //    everything else. Stating a height here as well would be a
-            //    second derivation site, and a second site is how two numbers
-            //    drift apart.
-            Positioned(
-              key: const ValueKey<String>('summon-surface-layer'),
-              left: 0,
-              right: 0,
-              bottom: barBottomOffset + kSummonBarHeight,
-              child: rendered == null
-                  ? const SizedBox.shrink()
-                  : AnimatedBuilder(
-                      // OUTER = the swap, so it runs only while the height is
-                      // actually changing. Through a plain raise the swap sits
-                      // at rest, this builder does not run, and the slab is
-                      // built exactly once per raise — the cached-child rule
-                      // 13-02 established, preserved.
-                      animation: _swap,
-                      builder: (context, _) {
-                        // BOTH endpoints re-derived from the live `available`
-                        // on EVERY build, from KINDS rather than from stored
-                        // numbers. This is what makes an IME metric change
-                        // retarget the surface at rest and mid-swap alike; a
-                        // cached dp figure here is 13-RESEARCH F4 going red.
-                        final fromHeight =
-                            summonSurfaceHeight(_fromKind, available);
-                        final toHeight =
-                            summonSurfaceHeight(_toKind, available);
-                        final slab = fromHeight +
-                            (toHeight - fromHeight) *
-                                Curves.easeOut.transform(_swap.value);
-                        return AnimatedBuilder(
-                          animation: _curvedRaise,
-                          builder: (context, child) => Transform.translate(
-                            offset: Offset(0, (1 - _curvedRaise.value) * slab),
-                            child: child,
-                          ),
-                          // D-14-13 — THE CONTENT FLIPS AT SWAP START, NOT AT
-                          // SWAP END, and that is the decision rather than an
-                          // oversight. `rendered` takes the incoming kind the
-                          // moment the swap is committed (`_rendered` is set
-                          // before `_swap.forward()` above), while only the
-                          // HEIGHT lerps. So for the ~200ms of a swap the
-                          // incoming surface renders inside a still-resizing
-                          // box — the raised trackpad briefly lays out at the
-                          // keyboard's height and back.
-                          //
-                          // Flipping at swap END would need a THIRD kind
-                          // variable beside `_fromKind`/`_toKind` — the kind
-                          // currently PAINTED, distinct from both endpoints —
-                          // and a fourth state to reconcile when a swap is
-                          // reversed mid-flight (which `_onSwap` explicitly
-                          // supports). DO NOT ADD ONE. The cost of the current
-                          // behaviour is bounded by CR-4: the pad is the only
-                          // flexible child, so a shorter box shrinks the pad
-                          // and never the 56dp button bar.
-                          child: SummonSurface(kind: rendered, height: slab),
-                        );
-                      },
+      // Phase 15: the raised keyboard's PERSISTENT half — controller, hidden
+      // field focus node, IME producer, landing pad. Above the Stack so both
+      // the hidden-IME slot (3) and the surface (4) can reach it; below
+      // SummonScope because it assigns `hiddenImeNode`. It never calls
+      // setState, so wrapping here adds no rebuild to this subtree.
+      child: SummonKeyboardHost(
+        child: Material(
+          color: kBg,
+          child: Stack(
+            children: [
+              // 1. The Navigator, with the bar reserved. `viewInsets` is
+              //    deliberately NOT modified here — see the library doc: the
+              //    Scaffold must keep shrinking by the real IME, and only
+              //    padding/viewPadding carry the bar's reservation.
+              Positioned.fill(
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    padding: mq.padding.copyWith(
+                      bottom: mq.padding.bottom + kSummonBarHeight,
                     ),
-            ),
-            // 5. The bar — LAST, so it paints over the sliding surface and
-            //    hit-tests before it. See the library doc for why the layer is
-            //    an Overlay rather than a bare Positioned.
-            //
-            //    The bar renders over modal routes — the pairing sheet, the
-            //    sensitivity sheet, the power confirm dialog. That is an
-            //    accepted consequence of an app-scope host AND SC4 requires it
-            //    (the keyboard icon must be visibly disabled ON the pairing
-            //    sheet, which is only possible if the bar is there). Do not add
-            //    a second suppressor for it.
-            Positioned.fill(
-              key: const ValueKey<String>('summon-bar-layer'),
-              child: Overlay(initialEntries: [_barLayer]),
-            ),
-          ],
+                    viewPadding: viewPadding.copyWith(
+                      bottom: viewPadding.bottom + kSummonBarHeight,
+                    ),
+                  ),
+                  child: widget.child,
+                ),
+              ),
+              // 2. The rehomed UIPI-banner slot (SAFE-03). Copied from
+              //    bubble_scaffold.dart:175-183, which is the sole production
+              //    mount in lib/ today. Phase 16 moves that mount here when it
+              //    deletes BubbleScaffold — without this slot the deletion
+              //    silently removes the SRV-05 advisory and no test catches it.
+              //    Top-anchored, IgnorePointer inside UipiBanner, never steals a
+              //    body touch.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: UipiBanner.forService(service),
+                ),
+              ),
+              // 3. The hidden-IME slot. Since Phase 15 it holds the raised
+              //    keyboard's `HiddenTextInput` (via `SummonKeyboardImeField`),
+              //    mounted from app start and NEVER unmounted — which is why the
+              //    first keystroke after any summon is never dead (SURF-03).
+              //
+              //    THE CONSTRAINT (RESEARCH OQ-2 / PITFALLS P4, and the reason
+              //    the host shape is a one-way door): the hidden field must be a
+              //    SIBLING of the animating chrome, never a descendant of it. A
+              //    field inside a Transform/animated subtree loses its connection
+              //    to the platform text input while that subtree animates or
+              //    rebuilds, and the IME closes mid-gesture.
+              //
+              //    SECURITY (T-13-04): this slot carries no Semantics label and
+              //    the shell logs nothing about focus. `HiddenTextInput`'s
+              //    existing ExcludeSemantics / no-logging contract must NOT be
+              //    weakened now that Phase 15 fills the slot — a pairing PIN
+              //    typed on the phone is a credential that must never leave the
+              //    phone, and must never reach the semantics tree either.
+              const Positioned(
+                left: 0,
+                bottom: 0,
+                width: 1,
+                height: 1,
+                child: SummonKeyboardImeField(),
+              ),
+              // 4. The raised surface. Its bottom edge rests exactly on the bar's
+              //    top edge (invariant I1), and it slides in with a translate and
+              //    nothing else: an opacity wrapper would force an offscreen
+              //    layer per frame and an implicitly-animated position would
+              //    re-lay-out per frame. The chrome is passed as AnimatedBuilder's
+              //    cached `child`, so it is built once per raise rather than once
+              //    per frame.
+              //
+              //    The slot is ALWAYS present and collapses to a zero-height box
+              //    when nothing is up, rather than dropping out of the children
+              //    list: a `Stack` matches its children by position, so a slot
+              //    that appears and disappears shifts the bar's layer onto a
+              //    fresh element and its already-mounted `OverlayEntry` is then
+              //    re-inserted into a second `Overlay`, which asserts. The keys
+              //    below are the belt to that braces.
+              //
+              //    The `Positioned` carries no `height`: the slab sizes itself
+              //    from the swap lerp below, and left+right+bottom already fix
+              //    everything else. Stating a height here as well would be a
+              //    second derivation site, and a second site is how two numbers
+              //    drift apart.
+              Positioned(
+                key: const ValueKey<String>('summon-surface-layer'),
+                left: 0,
+                right: 0,
+                bottom: barBottomOffset + kSummonBarHeight,
+                child: rendered == null
+                    ? const SizedBox.shrink()
+                    : AnimatedBuilder(
+                        // OUTER = the swap, so it runs only while the height is
+                        // actually changing. Through a plain raise the swap sits
+                        // at rest, this builder does not run, and the slab is
+                        // built exactly once per raise — the cached-child rule
+                        // 13-02 established, preserved.
+                        animation: _swap,
+                        builder: (context, _) {
+                          // BOTH endpoints re-derived from the live `available`
+                          // on EVERY build, from KINDS rather than from stored
+                          // numbers. This is what makes an IME metric change
+                          // retarget the surface at rest and mid-swap alike; a
+                          // cached dp figure here is 13-RESEARCH F4 going red.
+                          final fromHeight =
+                              summonSurfaceHeight(_fromKind, available);
+                          final toHeight =
+                              summonSurfaceHeight(_toKind, available);
+                          final slab = fromHeight +
+                              (toHeight - fromHeight) *
+                                  Curves.easeOut.transform(_swap.value);
+                          return AnimatedBuilder(
+                            animation: _curvedRaise,
+                            builder: (context, child) => Transform.translate(
+                              offset:
+                                  Offset(0, (1 - _curvedRaise.value) * slab),
+                              child: child,
+                            ),
+                            // D-14-13 — THE CONTENT FLIPS AT SWAP START, NOT AT
+                            // SWAP END, and that is the decision rather than an
+                            // oversight. `rendered` takes the incoming kind the
+                            // moment the swap is committed (`_rendered` is set
+                            // before `_swap.forward()` above), while only the
+                            // HEIGHT lerps. So for the ~200ms of a swap the
+                            // incoming surface renders inside a still-resizing
+                            // box — the raised trackpad briefly lays out at the
+                            // keyboard's height and back.
+                            //
+                            // Flipping at swap END would need a THIRD kind
+                            // variable beside `_fromKind`/`_toKind` — the kind
+                            // currently PAINTED, distinct from both endpoints —
+                            // and a fourth state to reconcile when a swap is
+                            // reversed mid-flight (which `_onSwap` explicitly
+                            // supports). DO NOT ADD ONE. The cost of the current
+                            // behaviour is bounded by CR-4: the pad is the only
+                            // flexible child, so a shorter box shrinks the pad
+                            // and never the 56dp button bar.
+                            child: SummonSurface(kind: rendered, height: slab),
+                          );
+                        },
+                      ),
+              ),
+              // 5. The bar — LAST, so it paints over the sliding surface and
+              //    hit-tests before it. See the library doc for why the layer is
+              //    an Overlay rather than a bare Positioned.
+              //
+              //    The bar renders over modal routes — the pairing sheet, the
+              //    sensitivity sheet, the power confirm dialog. That is an
+              //    accepted consequence of an app-scope host AND SC4 requires it
+              //    (the keyboard icon must be visibly disabled ON the pairing
+              //    sheet, which is only possible if the bar is there). Do not add
+              //    a second suppressor for it.
+              Positioned.fill(
+                key: const ValueKey<String>('summon-bar-layer'),
+                child: Overlay(initialEntries: [_barLayer]),
+              ),
+            ],
+          ),
         ),
       ),
     );

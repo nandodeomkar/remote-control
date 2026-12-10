@@ -102,3 +102,10 @@ assertion does not.
 **Suggested owner:** Phase 14 or 15 — both mount real content into the surface and
 will be reasoning about this geometry anyway. **Read the correction above first**:
 do not re-add `expectFooterAboveBar`.
+
+## From Phase 15 (raised keyboard)
+
+- **CR-3 Option 2 — make ArrowsPad's short row/gap and FnPad's Esc row flexible.** At device
+  D's 101dp pad viewport both overflow by 11px (accepted, asserted ≤16). Fixing it edits
+  shared pads, so it also fixes the docked panel's latent case at ~96dp. Not done in Phase 15
+  because the extraction had to stay behaviour-neutral (SC5).

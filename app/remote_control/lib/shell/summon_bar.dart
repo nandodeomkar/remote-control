@@ -158,17 +158,33 @@ class SummonBar extends ConsumerWidget {
             // wraps ONE 56x56 slot — not the Row, not the bar, not the shell,
             // not the Navigator. A wider scope here is a cursor-latency
             // regression on the trackpad's hot path, not a tidiness question.
+            //
+            // Phase 15 merges ONE more notifier into the same slot — the
+            // route-keyboard depth (D-15-15) — and the scope stays this slot.
             ListenableBuilder(
-              listenable: FocusManager.instance,
+              listenable: Listenable.merge([
+                FocusManager.instance,
+                controller.routeKeyboardMounted,
+              ]),
               builder: (context, _) => SummonIconButton(
                 key: kSummonKeyboardIconKey,
                 kind: SummonSurfaceKind.keyboard,
                 raised: raise?.surface == SummonSurfaceKind.keyboard,
                 connected: connected,
-                // Read live, every rebuild: the shell's hidden field is null
-                // until Phase 15 sets it, and the predicate must see whatever
-                // it is at the moment focus changed.
-                blocked: localTextFieldHasFocus(controller.hiddenImeNode),
+                // BAR-03 and D-15-15 block RAISING, never DISMISSING (D-15-08).
+                // While the keyboard is up the icon can only lower it, so a
+                // field that steals focus mid-raise (a pushed route's
+                // autofocus) can never turn the primary dismiss route into a
+                // dead button — and since a tap there only ever LOWERS, the
+                // relaxation widens nothing BAR-03 protects. With the trackpad
+                // up the tap would SWAP the keyboard in, which is a raise, so
+                // the gate still applies there.
+                //
+                // Read live, every rebuild: the predicate must see whatever
+                // the focus and the depth are at the moment either changed.
+                blocked: raise?.surface != SummonSurfaceKind.keyboard &&
+                    (controller.routeKeyboardMounted.value ||
+                        localTextFieldHasFocus(controller.hiddenImeNode)),
                 onTap: () => controller.toggle(SummonSurfaceKind.keyboard),
               ),
             ),

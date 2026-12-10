@@ -1,0 +1,32 @@
+# Builds a side-by-side PREVIEW APK of a Claude work branch so the owner can try
+# it on a phone before merge. Not a release: nothing is published, and the
+# preview installs under its own applicationId (dev.omkar.remotecontrol.preview)
+# so it never replaces or conflicts with the signed release app. The rename is
+# applied in the runner only; no source file changes.
+name: preview-apk
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app/remote_control } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.44.9, cache: true }
+      - name: Rename to a side-by-side preview app (runner only)
+        run: |
+          sed -i 's/applicationId = "dev.omkar.remotecontrol"/applicationId = "dev.omkar.remotecontrol.preview"/' android/app/build.gradle.kts
+          sed -i 's/android:label="Remote Control"/android:label="Remote Control Preview"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'remotecontrol.preview' android/app/build.gradle.kts
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remote-control-preview-${{ github.sha }}
+          path: app/remote_control/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
