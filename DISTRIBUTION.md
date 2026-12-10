@@ -36,7 +36,7 @@ one version and a byte-identical `git status --porcelain` before and after.
 | 2. Bump | Rewrites the three version-bearing files to one `X.Y.Z`. |
 | 3. Build | `dist\RemoteControl-vX.Y.Z.apk`, `dist\RemoteControl-Setup-vX.Y.Z.exe`, `dist\RemoteControl-Extension-vX.Y.Z.zip`. |
 | 4. Hash | Prints the three sha256 values, so the published digests can be checked against what this machine actually built. |
-| 5. Tag | Commits the bump as `chore(release): vX.Y.Z`, tags the private repo, pushes both. |
+| 5. Tag | Commits the bump as `chore(release): vX.Y.Z`, tags the source repo, pushes both. |
 | 6. Publish | `gh release create` on the public mirror, carrying all three assets. |
 
 ### The five refusals
@@ -92,7 +92,7 @@ happens to sit.
 
 | Repository | Holds |
 |---|---|
-| `nandodeomkar/remote-control` (private) | Source, `.planning/`, history, and the release tags. |
+| `nandodeomkar/remote-control` (currently public on GitHub; nothing in the release path depends on it being private) | Source, `.planning/`, history, and the release tags. |
 | `nandodeomkar/remote-control-releases` (public) | Only the three binaries per tag, and release notes. No source, no `.planning/`. |
 
 The mirror is public so that **no auth token ever has to ship inside a build
